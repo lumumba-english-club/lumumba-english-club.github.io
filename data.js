@@ -13,8 +13,8 @@ window.SITE = {
     quote: "The hardest choices require the strongest wills.",
     year: "2026/2027",
     about: "The English Club of Lumumba Secondary School brings together students who love the English language. We meet twice a week to debate, perform, write and read, and we organise competitions and events for the whole school. Our aim is simple: to help every member speak with confidence, write with skill and lead with purpose.",
-    // Paste the Google Form link here when it is ready, e.g. "https://forms.gle/xxxx"
-    joinFormUrl: "",
+    // The online membership application (Google Form). Every "Apply to join" button opens it.
+    joinFormUrl: "https://forms.gle/WdY5Z7pPwFCCREjc7",
   },
 
   // What we do (shown as cards)
@@ -54,7 +54,8 @@ window.SITE = {
     //   pdf: "newspaper/issue-01.pdf", highlights: ["Debate champions", "Poetry corner", "Meet the leaders"] },
   ],
 
-  // LEADERS – names and positions only (no contacts)
+  // LEADERS – names and positions only (no contacts). Only leaders who agreed to be shown.
+  // Optional: photo: "images/leaders/name.jpg", bio: "One sentence from the Leader Details form."
   leaders: [
     { name: "Mohammed H. Mohammed", position: "Sponsor", photo: "" },
     { name: "Sahal Yussuf Ali", position: "Chairperson", photo: "" },

@@ -1,121 +1,114 @@
 <!DOCTYPE html>
-<html lang="en-GB">
+<html lang="en-GB" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>English Club · Lumumba Secondary School</title>
-<meta name="description" content="The English Club of Lumumba Secondary School: upcoming events, photos, our newspaper and how to join. Speak · Read · Write · Create · Lead.">
+<meta name="description" content="The English Club of Lumumba Secondary School: debate, public speaking, drama, poetry, spelling and a student newspaper. Applications for 2026/2027 are open.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="English Club · Lumumba Secondary School">
 <meta property="og:title" content="English Club · Lumumba Secondary School">
-<meta property="og:description" content="Speak · Read · Write · Create · Lead. Events, photos, newspaper and how to join.">
-<meta property="og:image" content="assets/logo.png">
-<meta name="theme-color" content="#3a0710">
+<meta property="og:description" content="The English Club of Lumumba Secondary School: debate, public speaking, drama, poetry, spelling and a student newspaper. Applications for 2026/2027 are open.">
+<meta property="og:image" content="https://lumumba-english-club.github.io/assets/logo.png">
+<meta property="og:url" content="https://lumumba-english-club.github.io/">
+<link rel="canonical" href="https://lumumba-english-club.github.io/">
+<meta name="theme-color" content="#6d1220">
 <link rel="icon" type="image/png" href="assets/favicon.png">
+<script>(function(){var t;try{t=localStorage.getItem('theme')}catch(e){}if(t==='dark')document.documentElement.setAttribute('data-theme','dark')})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=Cormorant+Garamond:ital,wght@1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="nav" id="top">
-  <div class="wrap nav-in">
-    <a href="#top" class="brand"><img src="assets/logo.png" alt="English Club logo"><span><b>English Club</b><small>Lumumba Secondary School</small></span></a>
-    <button class="burger" aria-label="Open menu" aria-expanded="false"><span></span><span></span><span></span></button>
-    <nav class="links">
-      <a href="#events">Events</a><a href="#news">News</a><a href="#gallery">Gallery</a><a href="#newspaper">Newspaper</a><a href="#about">About</a>
-      <a href="#join" class="btn btn-gold sm">Join the club</a>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+  <div class="wrap head-in">
+    <a href="index.html" class="brand"><img src="assets/logo.png" alt=""><span><b>English Club</b><small>Lumumba Secondary School</small></span></a>
+    <nav class="menu" id="menu" aria-label="Main">
+      <a href="index.html" aria-current="page">Home</a><a href="events.html">Events</a><a href="news.html">News</a><a href="gallery.html">Gallery</a><a href="about.html">About</a>
+      <a class="btn btn-primary" href="https://forms.gle/WdY5Z7pPwFCCREjc7" target="_blank" rel="noopener" data-join>Apply to join</a>
     </nav>
+    <button class="icon-btn theme-btn" type="button" aria-label="Switch to dark theme" aria-pressed="false">
+      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+    </button>
+    <button class="icon-btn burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="i-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
   </div>
 </header>
 
+<main id="main">
 <section class="hero">
-  <div class="wrap hero-in">
-    <div class="hero-text">
-      <p class="eyebrow" data-k="club.year">Academic Year</p>
+  <div class="wrap hero-in" data-enter>
+    <div>
+      <p class="school">Lumumba Secondary School · <span data-k="club.year">2026/2027</span></p>
       <h1>English Club</h1>
-      <p class="school">Lumumba Secondary School</p>
-      <p class="motto" data-k="club.motto"></p>
-      <p class="quote">“<span data-k="club.quote"></span>”</p>
-      <div class="cta"><a href="#join" class="btn btn-gold">Join the club</a><a href="#events" class="btn btn-line">Upcoming events</a></div>
+      <p class="lede">Debate, public speaking, drama, poetry, spelling and a student newspaper. We meet twice a week, and every student at Lumumba Secondary School can apply.</p>
+      <p class="motto" data-k="club.motto">Speak · Read · Write · Create · Lead</p>
+      <div class="cta"><a class="btn btn-primary" href="https://forms.gle/WdY5Z7pPwFCCREjc7" target="_blank" rel="noopener" data-join>Apply to join</a><a class="btn btn-ghost" href="events.html">See upcoming events</a></div>
+      <p class="cta-note">Applications for <span data-k="club.year">2026/2027</span> are open on Google Forms.</p>
     </div>
-    <div class="hero-logo"><img src="assets/logo.png" alt="English Club, Lumumba Secondary School crest"></div>
-  </div>
-  <div class="wrap"><div class="next" id="nextEvent"></div></div>
-</section>
-
-<section class="sec" id="events">
-  <div class="wrap">
-    <div class="head"><p class="eyebrow">What's coming</p><h2>Upcoming events</h2></div>
-    <div class="events" id="eventList"></div>
-    <div id="pastWrap" hidden><h3 class="sub">Past events</h3><div class="past" id="pastList"></div></div>
+    <div class="crest"><img src="assets/logo.png" alt="English Club crest, Lumumba Secondary School" width="625" height="640"><span class="tag" data-k="club.slogan">Lead to Serve</span></div>
   </div>
 </section>
 
-<section class="sec alt" id="what">
+<section class="sec" aria-labelledby="up-h">
   <div class="wrap">
-    <div class="head"><p class="eyebrow">What we do</p><h2>Four ways to grow</h2></div>
+    <div class="sec-head"><h2 id="up-h">Coming up at the club</h2><a class="link" href="events.html">All events</a></div>
+    <div id="nextEvent"></div>
+    <div class="events" id="eventList" data-limit="3"></div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="do-h">
+  <div class="wrap">
+    <div class="sec-head"><div><h2 id="do-h">What the club does</h2><p>Four activities run through the year, and members can take part in any of them.</p></div><a class="link" href="about.html">About the club</a></div>
     <div class="acts" id="actList"></div>
   </div>
 </section>
 
-<section class="sec" id="news">
+<section class="sec" aria-labelledby="news-h">
   <div class="wrap">
-    <div class="head"><p class="eyebrow">Latest</p><h2>Club news</h2></div>
-    <div class="news" id="newsList"></div>
+    <div class="sec-head"><h2 id="news-h">Club news</h2><a class="link" href="news.html">All news</a></div>
+    <div id="newsList" data-limit="2"></div>
   </div>
 </section>
+</main>
 
-<section class="sec alt" id="gallery">
+<section class="band" aria-labelledby="band-h">
   <div class="wrap">
-    <div class="head"><p class="eyebrow">Moments</p><h2>Photo gallery</h2></div>
-    <div id="galleryList"></div>
-  </div>
-</section>
-
-<section class="sec" id="newspaper">
-  <div class="wrap">
-    <div class="head"><p class="eyebrow">Read us</p><h2>Our newspaper</h2></div>
-    <div class="papers" id="paperList"></div>
-  </div>
-</section>
-
-<section class="sec alt" id="about">
-  <div class="wrap about">
-    <div>
-      <div class="head left"><p class="eyebrow">Who we are</p><h2>About the club</h2></div>
-      <p class="about-text" data-k="club.about"></p>
-      <p class="slogan">“<span data-k="club.slogan"></span>”</p>
-    </div>
-    <div>
-      <h3 class="sub">Our leaders</h3>
-      <div class="leaders" id="leaderList"></div>
-    </div>
-  </div>
-</section>
-
-<section class="join" id="join">
-  <div class="wrap join-in">
     <img src="assets/logo.png" alt="">
-    <div>
-      <h2>Become a member</h2>
-      <p>Open to every student of Lumumba Secondary School who wants to improve their English, build confidence and have fun doing it.</p>
-      <div id="joinBtn"></div>
-    </div>
+    <div><h2 id="band-h">Applications for <span data-k="club.year">2026/2027</span> are open</h2>
+      <p>Fill in the online form with your details and a passport photo. The club leaders review every application.</p></div>
+    <a class="btn btn-primary" href="https://forms.gle/WdY5Z7pPwFCCREjc7" target="_blank" rel="noopener" data-join>Apply to join</a>
   </div>
 </section>
 
 <footer class="foot">
   <div class="wrap foot-in">
-    <div class="brand"><img src="assets/logo.png" alt=""><span><b>English Club</b><small>Lumumba Secondary School</small></span></div>
-    <p class="motto" data-k="club.motto"></p>
-    <p class="small">© <span id="yr"></span> English Club, Lumumba Secondary School</p>
+    <div>
+      <a href="index.html" class="brand"><img src="assets/logo.png" alt=""><span><b>English Club</b><small>Lumumba Secondary School</small></span></a>
+      <p class="motto" data-k="club.motto">Speak · Read · Write · Create · Lead</p>
+    </div>
+    <div><h2>Pages</h2><ul><li><a href="index.html">Home</a></li><li><a href="events.html">Events</a></li><li><a href="news.html">News</a></li><li><a href="gallery.html">Gallery</a></li><li><a href="about.html">About</a></li></ul></div>
+    <div><h2>The club</h2><ul>
+      <li><a href="https://forms.gle/WdY5Z7pPwFCCREjc7" target="_blank" rel="noopener" data-join>Apply to join</a></li>
+      <li><a href="about.html#join">How to join</a></li>
+      <li><a href="about.html#leaders">Leaders</a></li>
+      <li><a href="news.html#newspaper">Newspaper</a></li>
+    </ul></div>
   </div>
+  <div class="wrap legal">© <span id="yr">2026</span> English Club, Lumumba Secondary School</div>
 </footer>
 
-<div class="lightbox" id="lightbox" hidden>
-  <button class="lb-close" aria-label="Close">×</button>
-  <button class="lb-prev" aria-label="Previous">‹</button>
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photo viewer">
+  <button class="lb-close" type="button" aria-label="Close">×</button>
+  <button class="lb-prev" type="button" aria-label="Previous photo">‹</button>
   <figure><img alt=""><figcaption></figcaption></figure>
-  <button class="lb-next" aria-label="Next">›</button>
+  <button class="lb-next" type="button" aria-label="Next photo">›</button>
 </div>
 
 <script src="data.js" charset="utf-8"></script>
