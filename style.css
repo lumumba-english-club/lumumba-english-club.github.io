@@ -138,8 +138,15 @@ p { margin: 0; }
 @keyframes enter { from { opacity: 0; transform: translateY(18px); } }
 
 /* scroll reveal (only when JS runs) */
-.js .reveal { opacity: 0; transform: translateY(22px); transition: opacity .6s var(--ease), transform .6s var(--ease); }
-.js .reveal.in { opacity: 1; transform: none; }
+.js:not(.motion) .reveal { opacity: 0; transform: translateY(22px); transition: opacity .6s var(--ease), transform .6s var(--ease); }
+.js:not(.motion) .reveal.in { opacity: 1; transform: none; }
+
+/* GSAP motion (motion.js): keep things hidden until it starts, and switch off the CSS versions */
+.motion [data-enter] > *, .motion [data-enter].crest-card, .motion .motto-chips li, .motion .hero h1 .hl::after { animation: none; }
+.motion [data-enter]:not(.crest-card) > *, .motion [data-enter].crest-card { opacity: 0; }
+.motion .reveal:not(.in), .motion #nextEvent:not(.in) { opacity: 0; transition: none; }
+.motion .hero h1 .hl::after { transform: scaleX(var(--draw, 1)); }
+h1 .w { display: inline-block; }
 
 /* ---------- cards: events ---------- */
 .events { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
@@ -367,5 +374,6 @@ p { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .js .reveal { opacity: 1; transform: none; }
+  .js .reveal { opacity: 1 !important; transform: none !important; }
 }
+@media print { .reveal, #nextEvent, [data-enter], [data-enter] > * { opacity: 1 !important; transform: none !important; } }

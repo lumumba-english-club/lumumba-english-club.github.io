@@ -256,8 +256,10 @@
       <b>${esc(l.name)}</b><span class="pill">${esc(l.position)}</span>${l.bio ? `<p>${esc(l.bio)}</p>` : ''}</div>`).join('');
   }
 
-  // ---------- scroll reveal ----------
-  const reveals = [...document.querySelectorAll('.reveal')];
+  // ---------- motion: GSAP (motion.js), or the simple scroll reveal below ----------
+  try { window.motionOn = !!(window.startMotion && window.startMotion()); } catch (e) { window.motionOn = false; }
+  if (!window.motionOn) root.classList.remove('motion');
+  const reveals = window.motionOn ? [] : [...document.querySelectorAll('.reveal')];
   reveals.forEach((el) => {
     const sibs = el.parentElement ? [...el.parentElement.children].filter((c) => c.classList.contains('reveal')) : [];
     const i = sibs.indexOf(el); if (i > 0) el.style.transitionDelay = `${Math.min(i, 5) * 70}ms`;
