@@ -2,7 +2,7 @@
 (() => {
 'use strice';
 const { em, esc, ic, av, tagOf, head, empty, sheet, menu, sure, write, wait, toast, fail, fx, ago, draw, pages, acts, state, voice, thumb, feed } = EMX;
-const KIND = { post: 'A post', comment: 'A comment', story: 'A story', bubble: 'A note', chat: 'A chat', message: 'A message', member: 'A member' }, ROLE = { member: 'Member', admin: 'Leader', owner: 'Chairperson', sponsor: 'Sponsor' }, OPEN = { active: 'Open', paused: 'Paused', closed: 'Closed', waiting: 'Waiting', refused: 'Not approved' };
+const KIND = { post: 'A post', comment: 'A comment', story: 'A story', bubble: 'A note', saying: 'A story comment', chat: 'A chat', message: 'A message', member: 'A member' }, ROLE = { member: 'Member', admin: 'Leader', owner: 'Chairperson', sponsor: 'Sponsor' }, OPEN = { active: 'Open', paused: 'Paused', closed: 'Closed', waiting: 'Waiting', refused: 'Not approved' };
 let all = [];
 const files = (l) => (l || []).map((f) => (/\.jpg$/.test(f) ? `<img data-f="${esc(f)}" alt="Reported photo">` : voice(f, 0))).join('');
 const seen = (r) => `<div class="seenbox">${r.seen.map((s) => `<div class="${s.this ? 'this' : ''}">${s.by ? `<small class="muted"><b>@${esc(s.by)}</b> · ${ago(s.at)}${s.removed ? ' · the sender deleted this' : ''}</small>` : ''}${s.body ? `<p class="pre">${esc(s.body)}</p>` : ''}${files(s.media)}${s.song ? `<p class="muted small">Song: ${esc(s.song)}</p>` : ''}${s.yt ? thumb(s.yt) : ''}</div>`).join('') || '<p class="muted">Nothing written.</p>'}</div>`;
