@@ -1,295 +1,340 @@
-/* English Club website: fills each page from data.js and runs the buttons.
-   Do not edit; change data.js instead. */
-(function () {
-  const S = window.SITE || {};
-  const $ = (s) => document.querySelector(s);
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const parse = (d) => (d ? new Date(d + 'T00:00:00') : null);
-  const long = (d) => parse(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  const keyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const todayKey = keyOf(today);
-  const limit = (el, list) => (el && el.dataset.limit ? list.slice(0, +el.dataset.limit) : list);
-  const empty = (title, text) => `<div class="empty"><img src="assets/logo.png" alt=""><div><b>${title}</b>${text}</div></div>`;
-  const svg = (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-  const I = {
-    cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/>',
-    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-    pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
-    left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>',
-  };
-  const club = S.club || {};
+/* English Club website. Everything on screen is drawn here from the club's storage (window.EC_API). */
+(() => {
+'use strict';
+const API = window.EC_API, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const url = (s) => (/^(https:\/\/|\/files\/)/.test(s || '') ? esc(s) : '');
+const rich = (s) => esc(s).replace(/https:\/\/[^\s<]+[^\s<.,!?)]/g, (u) => `<a class="gold" href="${u}" target="_blank" rel="noopener">${u}</a>`);
+const store = { get(k, d) { try { const v = localStorage.getItem('ec-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('ec-' + k, JSON.stringify(v)); } catch (e) { /* storage full or off */ } } };
+const I = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ic = {
+  home: I('<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'), stage: I('<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/>'),
+  play: I('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/><path d="M13 7.5h7M16.5 4v7M4 16.5h7"/>'), events: I('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>'), more: I('<path d="M5 7h14M5 12h14M5 17h9"/>'),
+  sun: I('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>'), moon: I('<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>'),
+  hear: I('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'), share: I('<path d="M12 15V4M8 7.5L12 4l4 3.5M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>'), go: I('<path d="M9 5l7 7-7 7"/>'), back: I('<path d="M15 5l-7 7 7 7"/>'),
+  pen: I('<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>'), book: I('<path d="M12 6c-2-1.5-5-2-8-1.5V18c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5C17 4 14 4.5 12 6zM12 6v13"/>'), clock: I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'), quiz: I('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 17h.01"/>'),
+  bee: I('<path d="M5 5h14M12 5v14M9 19h6"/>'), talk: I('<path d="M4 5h16v11H9l-5 4z"/>'), star: I('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.500 9.7l5.900-.8z"/>'), line: I('<path d="M6 3v18M6 7h9M6 16h12"/>'), people: I('<circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.500 2.700-6 6-6s6 2.500 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .9 3 2.900 3 5.500"/>'), heart: I('<path d="M12 20S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 20 12 20z"/>'), mail: I('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/>'), photo: I('<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.500"/><path d="M4 18l5-5 3 3 3-3 5 5"/>'), info: I('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+};
+const KIND = { poem: 'Poem', story: 'Story', speech: 'Speech', joke: 'Joke', challenge: 'Challenge', message: 'Message' };
+const FACES = { love: ['❤️', 'Love'], clap: ['👏', 'Clap'], wow: ['😮', 'Wow'], laugh: ['😂', 'Funny'] };
+const TABS = [['home', 'Home'], ['stage', 'Stage'], ['play', 'Play'], ['events', 'Calendar'], ['more', 'More']];
 
-  // ---------- theme switch (light by default, remembered) ----------
-  const root = document.documentElement, themeBtn = $('.theme-btn');
-  const setTheme = (t) => {
-    root.setAttribute('data-theme', t);
-    try { localStorage.setItem('theme', t); } catch (e) {}
-    if (themeBtn) { themeBtn.setAttribute('aria-pressed', t === 'dark'); themeBtn.setAttribute('aria-label', t === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'); }
-    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = t === 'dark' ? '#170a0d' : '#6d1220';
-  };
-  setTheme(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
-  if (themeBtn) themeBtn.addEventListener('click', () => setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+// ---------- dates: the whole school uses Zanzibar time ----------
+const zone = () => new Date(Date.now() + 108e5), today = () => zone().toISOString().slice(0, 10);
+const dayNo = () => Math.floor((Date.now() + 108e5) / 864e5) - 20810; // 0 = 23 December 2026
+const at = (d, t) => new Date(`${d}T${/^\d\d:\d\d$/.test(t || '') ? t : '00:00'}:00+03:00`);
+const fmt = (d, o) => new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: 'Africa/Dar_es_Salaam' }, o)).format(at(d));
+const long = (d) => fmt(d, { day: 'numeric', month: 'long', year: 'numeric' });
+const ago = (d) => { const n = Math.round((at(today()) - at(d)) / 864e5); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? n + ' days ago' : long(d); };
+const mod = (n, m) => ((n % m) + m) % m;
 
-  // ---------- header shadow on scroll ----------
-  const head = $('.site-head');
-  const onScroll = () => head && head.classList.toggle('scrolled', window.scrollY > 8);
-  onScroll(); window.addEventListener('scroll', onScroll, { passive: true });
+// ---------- the club's data ----------
+let D = store.get('data', null) || window.EC_SEED, device = store.get('device', '');
+if (!device) { device = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join(''); store.set('device', device); }
+const mine = store.get('mine', {}), items = (k) => D.items.filter((x) => x.kind === k), one = (id) => D.items.find((x) => x.id === id) || D.stage.find((x) => x.id === id);
+const byDate = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0), work = () => D.stage.filter((x) => x.kind !== 'message').sort(byDate);
+async function ask(q) {
+  let r; try { r = await fetch(API, q ? { method: 'POST', body: JSON.stringify(Object.assign({ device }, q)) } : {}); r = await r.json(); } catch (e) { throw new Error('No connection. Check your internet and try again.'); }
+  if (!r.ok) throw new Error(r.error); return r.data;
+}
+async function load() {
+  if (!API) return;
+  try { const d = await ask(), was = JSON.stringify(D); if (JSON.stringify(d) === was) return; D = d; store.set('data', d); if (!busy()) draw(true); } catch (e) { /* keep showing what we have */ }
+}
+const busy = () => /^(send|play|magazine\/)/.test(route.join('/')) || $('#box').open || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
 
-  // ---------- mobile menu ----------
-  const burger = $('.burger'), menu = $('#menu');
-  const setMenu = (open) => {
-    if (open && head) menu.style.top = head.offsetHeight + 'px';
-    menu.classList.toggle('open', open); burger.setAttribute('aria-expanded', open);
-    burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-    document.body.style.overflow = open ? 'hidden' : '';
-  };
-  if (burger && menu) {
-    burger.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
-    menu.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => setMenu(false)));
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('open')) { setMenu(false); burger.focus(); } });
-    window.addEventListener('resize', () => { if (window.innerWidth > 1040 && menu.classList.contains('open')) setMenu(false); });
+// ---------- small helpers ----------
+let toastT; const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3400); };
+const link = (h) => location.origin + location.pathname + (h ? '#' + h : '');
+async function share(text, h) {
+  const u = link(h);
+  if (navigator.share) { try { await navigator.share({ text, url: u }); } catch (e) { /* closed */ } return; }
+  try { await navigator.clipboard.writeText(text + '\n' + u); toast('Copied. Paste it in WhatsApp.'); } catch (e) { open('https://wa.me/?text=' + encodeURIComponent(text + '\n' + u), '_blank', 'noopener'); }
+}
+// ---------- the two voices: Kevin and Alice read our own words, the phone reads everything else ----------
+const canSpeak = 'speechSynthesis' in window, VOICES = { alice: 'Alice', kevin: 'Kevin' }, player = new Audio(), spoken = {}; let who = VOICES[store.get('voice')] ? store.get('voice') : 'alice', talk = 0;
+[...WORDS, ...JUNIOR].forEach((w) => { const f = w.w.toLowerCase(); spoken[w.w] = ['w/' + f]; if (w.ex) spoken[w.w + '. ' + w.ex] = ['w/' + f, 's/' + f]; });
+const clip = (f) => `voice/${who}/${f}.mp3`, ready = (w) => { if (w && spoken[w]) fetch(clip(spoken[w][0])).catch(() => {}); };
+function hush() { talk++; player.pause(); if (canSpeak) speechSynthesis.cancel(); }
+function say(text, slow) {
+  hush(); const me = talk, list = spoken[text]; if (!list) return robot(text, slow); let i = 0;
+  const no = () => { if (me === talk) { talk++; robot(text, slow); } }; // no internet and never heard before: the phone reads it
+  const next = () => { if (me !== talk || i >= list.length) return; player.src = clip(list[i++]); player.defaultPlaybackRate = player.playbackRate = slow ? .6 : 1; player.preservesPitch = true; const p = player.play(); if (p) p.catch((e) => { if (e.name !== 'AbortError') no(); }); };
+  player.onended = () => setTimeout(next, 260); player.onerror = no; next();
+}
+const voicePick = () => `<div class="voices" role="group" aria-label="Choose a voice">${Object.keys(VOICES).map((v) => `<button class="chip" data-do="voice" data-v="${v}" aria-pressed="${v === who}">${VOICES[v]}</button>`).join('')}</div>`;
+function robot(text, slow) {
+  if (!canSpeak) return toast('This phone cannot read aloud.'); const rate = slow ? .5 : .9;
+  const u = new SpeechSynthesisUtterance(text), v = speechSynthesis.getVoices();
+  u.lang = 'en-GB'; u.rate = rate; u.voice = v.find((x) => /en[-_]GB/i.test(x.lang)) || v.find((x) => /^en/i.test(x.lang)) || null; speechSynthesis.speak(u);
+}
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const head = (t, p, back) => `${back ? `<a class="back" href="#${back[0]}">${ic.back}${back[1]}</a>` : ''}<div class="head"><h1>${t}</h1>${p ? `<p>${p}</p>` : ''}</div>`;
+const empty = (icon, t, p, b = '') => `<div class="card empty"><span class="badge">${icon}</span><h3>${t}</h3><p>${p}</p>${b}</div>`;
+const sendBtn = (k, t, c = 'main') => (D.settings.sendOpen === 'yes' && API ? `<a class="btn ${c}" href="#send/${k}">${ic.pen}${t}</a>` : '');
+const join = () => (url(D.settings.joinUrl) ? `<a class="btn main" href="${url(D.settings.joinUrl)}" target="_blank" rel="noopener">Apply to join</a>` : '');
+const secTitle = (t, h, l) => `<div class="sec"><h2>${t}</h2>${h ? `<a class="link" href="#${h}">${l}</a>` : ''}</div>`;
+
+// ---------- the word of the day ----------
+function word() { const own = items('word').find((x) => x.date === today()); if (own) return { w: own.title, type: own.data.type || '', mean: own.data.mean || '', ex: own.data.ex || '' }; return WORDS[mod(dayNo(), WORDS.length)]; }
+const hello = () => { const h = zone().getUTCHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+
+// ---------- pieces that appear in several places ----------
+const reacts = (id, text, h) => { const v = D.votes['r:' + id] || {}, m = mine['r:' + id]; return `<div class="react" data-id="${id}">${API ? Object.keys(FACES).map((k) => `<button data-do="react" data-k="${k}" aria-pressed="${m === k}" aria-label="${FACES[k][1]}"><span>${FACES[k][0]}</span>${v[k] || ''}</button>`).join('') : ''}<button class="share" data-do="share" data-t="${esc(text)}" data-h="${h}" aria-label="Share">${ic.share}</button></div>`; };
+const pics = (list, cap) => { list = (list || []).filter(url); if (!list.length) return ''; const s = list.slice(0, 4); return `<div class="pics ${list.length > 1 ? 'many' : ''}" data-all="${esc(JSON.stringify(list))}" data-cap="${esc(cap)}">${s.map((p, i) => `<button data-do="photo" data-i="${i}" aria-label="Open photo ${i + 1}" ${i === 3 && list.length > 4 ? `class="more" data-more="+${list.length - 4}"` : ''}><img src="${url(p)}" alt="" loading="lazy"></button>`).join('')}</div>`; };
+const postCard = (x) => `<article class="card post"><div class="who"><img src="assets/logo.png" alt=""><span><b>English Club</b><small>${ago(x.date)}</small></span></div><h3>${esc(x.title)}</h3><p class="pre">${rich(x.data.text)}</p>${pics(x.data.photos, x.title)}${reacts(x.id, x.title, 'post/' + x.id)}</article>`;
+const isWinner = (x) => x.challenge && (one(x.challenge) || {}).data && one(x.challenge).data.winner === x.id;
+const pieceCard = (x) => `<article class="card post"><div class="who"><span class="badge">${x.kind === 'joke' ? ic.talk : x.kind === 'speech' ? ic.stage : ic.pen}</span><span><b>${esc(x.by)}</b><small>${KIND[x.kind]} · ${ago(x.date)}</small></span>${isWinner(x) ? '<span class="tag" style="margin-left:auto">Winner</span>' : ''}</div>${x.title ? `<h3><a href="#stage/${x.id}" style="text-decoration:none">${esc(x.title)}</a></h3>` : ''}<p class="piece pre clamp">${esc(x.text)}</p>${x.text.length > 260 || x.text.split('\n').length > 7 ? `<a class="link" href="#stage/${x.id}">Read it all</a>` : ''}${reacts(x.id, (x.title || KIND[x.kind]) + ' by ' + x.by, 'stage/' + x.id)}</article>`;
+const isOpen = (x) => !x.data.closes || x.data.closes >= today();
+function pollCard(x) {
+  const v = D.votes['p:' + x.id] || {}, m = mine['p:' + x.id], total = Object.values(v).reduce((a, b) => a + b, 0), shown = m != null || !isOpen(x);
+  return `<article class="card stack" data-poll="${x.id}"><div class="row between"><span class="tag">${isOpen(x) ? 'Vote' : 'Vote closed'}</span><small class="muted">${total} ${total === 1 ? 'vote' : 'votes'}</small></div><h3>${esc(x.title)}</h3><div class="opts">${x.data.options.map((o, i) => { const p = total ? (v[i] || 0) / total : 0; return `<button class="opt" ${isOpen(x) && API ? 'data-do="vote"' : 'disabled'} data-i="${i}" aria-pressed="${String(m) === String(i)}"><i style="--p:${shown ? p : 0}"></i><span>${esc(o)}</span><span>${shown ? Math.round(p * 100) + '%' : ''}</span></button>`; }).join('')}</div>${isOpen(x) && x.data.closes ? `<small class="muted">Open until ${long(x.data.closes)}</small>` : ''}</article>`;
+}
+function challengeCard(x) {
+  const win = x.data.winner && one(x.data.winner), n = D.stage.filter((s) => s.challenge === x.id).length;
+  return `<article class="card stack"><div class="row between"><span class="tag">${win ? 'Challenge finished' : isOpen(x) ? 'This week\'s challenge' : 'Challenge closed'}</span>${n ? `<a class="link" href="#stage/c-${x.id}">${n} ${n === 1 ? 'answer' : 'answers'}</a>` : ''}</div><h3>${esc(x.title)}</h3><p class="pre muted">${rich(x.data.text)}</p>${win ? `<p><b>Winner:</b> ${esc(win.by)}. <a class="gold" href="#stage/${win.id}">Read the winning answer</a></p>` : isOpen(x) ? `<div class="row">${sendBtn('challenge-' + x.id, 'Send your answer')}${x.data.closes ? `<small class="muted">Until ${long(x.data.closes)}</small>` : ''}</div>` : '<p class="muted">The winner will be announced soon.</p>'}</article>`;
+}
+const isLive = (x) => x.data.live && x.data.live.on && x.data.live.sides && x.data.live.sides.length;
+const scoreCard = (x) => { const l = x.data.live; return `<article class="card stack"><div class="row between"><span class="tag live">Live now</span><small class="muted">${esc(x.data.venue)}</small></div><h3><a href="#events/${x.id}" style="text-decoration:none">${esc(x.title)}</a></h3><div class="score ${l.sides.length === 2 ? '' : 'lots'}">${l.sides.map((s, i) => `<div><b>${Number(s.score) || 0}</b>${esc(s.name)}</div>${i === 0 ? '<span class="vs muted">to</span>' : ''}`).join('')}</div>${l.note ? `<p class="center muted">${esc(l.note)}</p>` : ''}</article>`; };
+const upcoming = () => items('event').filter((x) => !x.date || x.date >= today()).sort((a, b) => (a.date || '9') < (b.date || '9') ? -1 : 1), past = () => items('event').filter((x) => x.date && x.date < today()).sort(byDate);
+const when = (x) => (x.date ? long(x.date) + (x.data.time ? ', ' + esc(x.data.time) : '') : 'Date coming soon') + (x.data.venue ? ' · ' + esc(x.data.venue) : '');
+const countdown = (x) => `<div class="count" data-until="${+at(x.date, x.data.time)}">${['days', 'hours', 'min', 'sec'].map((u) => `<div><b>0</b><small>${u}</small></div>`).join('')}</div>`;
+const eventRow = (x) => `<a class="card event" href="#events/${x.id}"><span class="date">${x.date ? `<b>${fmt(x.date, { day: 'numeric' })}</b>${fmt(x.date, { month: 'short' })}` : '<b>?</b>Soon'}</span><span><h3>${esc(x.title)}</h3><p class="muted small">${when(x)}</p>${x.data.result ? `<p class="gold"><b>${esc(x.data.result)}</b></p>` : ''}</span></a>`;
+
+// ---------- pages ----------
+const pages = {
+  home() {
+    const w = word(), live = items('event').filter(isLive), next = upcoming().find((x) => x.date && !isLive(x)), poll = items('poll').filter(isOpen)[0], ch = items('challenge').filter((x) => isOpen(x) && !x.data.winner)[0], g = game();
+    const feed = [...items('post'), ...work()].sort(byDate), msg = D.settings.banner;
+    return `<section class="wrap" style="padding-bottom:0"><div class="word" style="--n:${Math.max(6, w.w.length)}"><canvas id="beads" aria-hidden="true"></canvas>
+      <p class="hi">${hello()}. Today's word is</p><h1>${esc(w.w)}</h1><p class="mean">${esc(w.mean[0].toUpperCase() + w.mean.slice(1))}.</p><p class="ex"><b class="gold">${esc(w.type)}</b> · “${esc(w.ex)}”</p>
+      <div class="row"><button class="btn gold-b" data-do="say" data-t="${esc(w.w + '. ' + w.ex)}">${ic.hear}Hear it</button><button class="btn" data-do="share" data-t="${esc(`Word of the day: ${w.w}. ${w.mean}.`)}" data-h="home">${ic.share}Share</button></div></div></section>
+    <section class="wrap enter" style="padding-top:0">${msg ? `<div class="card" style="margin-bottom:14px"><b class="gold">${rich(msg)}</b></div>` : ''}
+      ${live.length ? `<div class="stack" style="margin-bottom:14px">${live.map(scoreCard).join('')}</div>` : ''}
+      <div class="cols two"><a class="card tile" href="#play/word"><span class="row between"><span class="ic">${ic.play}</span>${g.streak ? `<span class="tag">${g.streak} day${g.streak === 1 ? '' : 's'} in a row</span>` : ''}</span><h3>${g.done ? (g.won ? `Solved in ${g.rows.length}. Well done!` : 'Come back tomorrow') : 'Guess today\'s word'}</h3><p class="muted">${g.done ? 'A new word opens at midnight.' : 'Five letters, six tries. The whole school gets the same word.'}</p></a>
+      ${next ? `<a class="card stack" href="#events/${next.id}"><h3>${esc(next.title)}</h3><p class="muted small">${when(next)}</p>${countdown(next)}</a>` : `<a class="card tile" href="#play/bee"><span class="ic">${ic.bee}</span><h3>Train for the spelling bee</h3><p class="muted">Listen to a word and spell it. Ten words in each round.</p></a>`}</div>
+      ${comingUp()}
+      <div class="cols main gap"><div class="stack"><h2>What's new</h2>${feed.slice(0, 12).map((x) => (x.kind === 'post' ? postCard(x) : pieceCard(x))).join('')}${feed.length > 12 ? '<a class="btn wide" href="#stage">See more on the Stage</a>' : ''}</div>
+      <aside class="stack">${poll ? pollCard(poll) : ''}${ch ? challengeCard(ch) : ''}<div class="card stack"><h3>Find your voice</h3><p class="muted">Debate, public speaking, drama, poetry, spelling and a student magazine. ${esc(D.settings.meetings)}, open to every student.</p><div class="row">${join()}<a class="link" href="#about">About us</a></div></div></aside></div></section>`;
+  },
+  post(id) { const x = one(id); return x ? `<section class="wrap narrow enter"><a class="back" href="#home">${ic.back}Home</a>${postCard(x)}</section>` : gone(); },
+  stage(id) {
+    if (id && !/^(k|c)-/.test(id)) { const x = one(id); if (!x || !x.by) return gone('stage'); return `<section class="wrap narrow enter"><a class="back" href="#stage">${ic.back}The Stage</a><div class="head"><p><b class="gold">${KIND[x.kind]}</b>${isWinner(x) ? ' · Challenge winner' : ''}</p>${x.title ? `<h1>${esc(x.title)}</h1>` : ''}<p>By ${esc(x.by)} · ${long(x.date)}</p></div><p class="piece pre" style="margin-bottom:28px">${esc(x.text)}</p><div class="stack"><button class="btn" data-do="say" data-t="${esc((x.title ? x.title + '. ' : '') + x.text)}">${ic.hear}Listen</button>${reacts(x.id, (x.title || KIND[x.kind]) + ' by ' + x.by, 'stage/' + x.id)}</div></section>`; }
+    const all = work(), k = id && id.startsWith('k-') ? id.slice(2) : '', c = id && id.startsWith('c-') ? id.slice(2) : '', love = (x) => Object.values(D.votes['r:' + x.id] || {}).reduce((a, b) => a + b, 0);
+    let list = c ? all.filter((x) => x.challenge === c) : k && k !== 'top' ? all.filter((x) => x.kind === k) : all; if (k === 'top') list = list.slice().sort((a, b) => love(b) - love(a));
+    const chips = [['', 'New'], ['top', 'Most loved'], ['poem', 'Poems'], ['story', 'Stories'], ['speech', 'Speeches'], ['joke', 'Jokes'], ['challenge', 'Challenges']];
+    return `<section class="wrap enter">${head('The Stage', 'Poems, stories, speeches and jokes by our students.')}<div class="row" style="margin-bottom:20px">${sendBtn('poem', 'Send your work')}</div><div class="chips">${chips.map(([v, t]) => `<button class="chip" data-do="go" data-h="stage${v ? '/k-' + v : ''}" aria-pressed="${!c && v === k}">${t}</button>`).join('')}</div>${list.length ? `<div class="wall">${list.map(pieceCard).join('')}</div>` : empty(ic.pen, 'The stage is open', 'Nobody has performed here yet. Yours could be the first name everybody sees.', sendBtn('poem', 'Be the first'))}</section>`;
+  },
+  play(g) { if (games[g]) return games[g](); const t = (h, i, n, p) => `<a class="card tile" href="#play/${h}"><span class="ic">${i}</span><h3>${n}</h3><p class="muted">${p}</p></a>`, s = game().streak; return `<section class="wrap enter">${head('Play', 'Short games that make your English stronger.')}<div class="grid">${t('word', ic.play, 'Word of five', s ? `You are on ${s} day${s === 1 ? '' : 's'} in a row. Keep going!` : 'One hidden word each day. Six tries.')}${t('bee', ic.bee, 'Spelling bee', 'Listen, then spell. Junior and Senior levels.')}${t('quiz', ic.quiz, 'Quick quiz', 'Five questions on grammar, words and idioms.')}${t('debate', ic.talk, 'Debate spinner', 'Get a motion and a side. Start arguing.')}${t('timer', ic.clock, 'Speech timer', 'Pick a topic and practise with the signals judges use.')}</div></section>`; },
+  events(id) {
+    if (id) { const x = one(id); if (!x || x.kind !== 'event') return gone('events'); const open = x.date && at(x.date, x.data.time) > Date.now(); return `<section class="wrap narrow enter"><a class="back" href="#events">${ic.back}Calendar</a>${head(esc(x.title), when(x))}<div class="stack">${isLive(x) ? scoreCard(x) : open ? countdown(x) : ''}${x.data.result ? `<div class="card"><h3>Result</h3><p class="pre">${esc(x.data.result)}</p></div>` : ''}<p class="pre">${rich(x.data.text)}</p>${pics(x.data.photos, x.title)}<div class="row">${open ? `<a class="btn" target="_blank" rel="noopener" href="${esc(gcal(x))}">${ic.events}Add to my calendar</a>` : ''}<button class="btn" data-do="share" data-t="${esc(x.title + ' · ' + when(x).replace(/&\w+;/g, ' '))}" data-h="events/${x.id}">${ic.share}Share</button></div></div></section>`; }
+    const live = items('event').filter(isLive), up = upcoming(), next = up.find((x) => x.date && at(x.date, x.data.time) > Date.now()), old = past();
+    return `<section class="wrap enter">${head('Calendar', 'Club meetings and events, all in one place.')}${live.length ? `<div class="stack" style="margin-bottom:14px">${live.map(scoreCard).join('')}</div>` : ''}<div class="cols main calpage"><div class="stack"><h2>Events</h2>${next ? `<div class="card stack"><span class="tag" style="justify-self:start">Next event</span><h2><a href="#events/${next.id}" style="text-decoration:none">${esc(next.title)}</a></h2><p class="muted">${when(next)}</p>${countdown(next)}</div>` : ''}${up.filter((x) => x !== next).map(eventRow).join('') || (next ? '' : empty(ic.events, 'No events right now', 'New events appear here first.'))}</div><aside class="card" id="calbox">${calendar()}</aside></div>${(D.files || []).length ? secTitle('Files') + `<div class="card list" style="padding:8px 18px">${D.files.map((f) => `<a href="${url(f.url)}" target="_blank" rel="noopener"><span><b>${esc(f.title)}</b><small>Open or save the file</small></span><span class="go">${ic.go}</span></a>`).join('')}</div>` : ''}${old.length ? secTitle('Past events') + `<div class="grid">${old.map(eventRow).join('')}</div>` : ''}</section>`;
+  },
+  more() { const r = (h, i, t, p) => `<a href="#${h}"><span class="badge">${i}</span><span><b>${t}</b><small>${p}</small></span><span class="go">${ic.go}</span></a>`; return `<section class="wrap narrow enter">${head('More')}<div class="card list" style="padding:8px 18px">${r('magazine', ic.book, 'Magazine', 'Turn the pages of every issue')}${r('polls', ic.talk, 'Votes and challenges', 'Have your say')}${r('photos', ic.photo, 'Photos', 'Moments from our events')}</div><h2 style="margin:32px 0 14px">Our memory</h2><div class="card list" style="padding:8px 18px">${r('story', ic.line, 'The club story', 'Every big moment, year by year')}${r('generations', ic.people, 'Generations', 'The leaders of each year')}${r('wall', ic.heart, 'The wall', 'Messages from our members')}${r('letter', ic.mail, 'Letter to the future', 'Sealed until its day comes')}</div><div class="card list gap" style="padding:8px 18px">${r('about', ic.info, 'About the club', 'Who we are and how to join')}<button data-do="sound" role="switch" aria-checked="${FX.on}"><span class="badge">${ic.hear}</span><span><b>Tap sounds</b><small>Small clicks and vibration when you touch</small></span><span class="switch" aria-hidden="true"></span></button><div class="row-in"><span class="badge">${ic.talk}</span><span><b>Reading voice</b><small>Who reads the words to you</small></span>${voicePick()}</div></div></section>`; },
+  polls() { const p = items('poll'), c = items('challenge'); return `<section class="wrap enter">${head('Votes and challenges', '', ['more', 'More'])}${p.length + c.length ? `<div class="wall">${c.map(challengeCard).join('')}${p.map(pollCard).join('')}</div>` : empty(ic.talk, 'Nothing to vote on yet', 'The club will open a new vote soon.')}</section>`; },
+  magazine(id) {
+    if (id) { const x = one(id); if (!x || x.kind !== 'magazine') return gone('magazine'); return `<section class="wrap"><a class="back" href="#magazine">${ic.back}Magazine</a><div class="book" id="book" data-id="${id}"></div><div class="row" style="justify-content:center;margin-top:18px"><button class="round glass" data-do="turn" data-by="-1" aria-label="Page back">${ic.back}</button><b id="pageNo" style="min-width:110px;text-align:center" aria-live="polite"></b><button class="round glass" data-do="turn" data-by="1" aria-label="Next page">${ic.go}</button></div><div class="row" style="justify-content:center;margin-top:16px"><button class="btn" data-do="zoom">Read this page big</button>${url(x.data.pdf) ? `<a class="btn" href="${url(x.data.pdf)}" target="_blank" rel="noopener">Download PDF</a>` : ''}<button class="btn" data-do="share" data-t="${esc(x.title)}" data-h="magazine/${id}">${ic.share}Share</button></div></section>`; }
+    const l = items('magazine').sort(byDate); return `<section class="wrap enter">${head('Magazine', 'Written, drawn and printed by students.', ['more', 'More'])}${l.length ? `<div class="mags">${l.map((x) => `<a class="mag" href="#magazine/${x.id}"><span class="cover"><img src="${url((x.data.pages || [])[0])}" alt=""></span><span><b>${esc(x.title)}</b><br><span class="muted small">${esc(x.data.issue)}${x.date ? ' · ' + fmt(x.date, { month: 'long', year: 'numeric' }) : ''}</span></span></a>`).join('')}</div>` : empty(ic.book, 'The first issue is on its way', 'You will be able to turn its pages right here. Want your work inside?', sendBtn('story', 'Send your work'))}</section>`;
+  },
+  photos() { const l = []; [...items('post'), ...items('event'), ...items('moment')].sort(byDate).forEach((x) => [...(x.data.photos || []), x.data.photo].filter(url).forEach((p) => l.push([p, x.title]))); return `<section class="wrap enter">${head('Photos', '', ['more', 'More'])}${l.length ? `<div class="photos" data-all="${esc(JSON.stringify(l.map((p) => p[0])))}" data-caps="${esc(JSON.stringify(l.map((p) => p[1])))}">${l.map((p, i) => `<button data-do="photo" data-i="${i}" aria-label="${esc(p[1])}"><img src="${url(p[0])}" alt="" loading="lazy"></button>`).join('')}</div>` : empty(ic.photo, 'The first photos are coming', 'After the next event, the best moments will be here.')}</section>`; },
+  story() { let y = ''; const l = items('moment').sort(byDate); return `<section class="wrap narrow enter">${head('The club story', 'Every big moment, so nobody forgets how it began.', ['more', 'More'])}${l.length ? `<div class="line">${l.map((x) => { const n = x.date.slice(0, 4), h = n !== y ? `<div class="year">${esc(n)}</div>` : ''; y = n; return h + `<div><article class="card"><small class="gold"><b>${fmt(x.date, { day: 'numeric', month: 'long' })}</b></small><h3>${esc(x.title)}</h3><p class="pre muted">${rich(x.data.text)}</p>${url(x.data.photo) ? `<img src="${url(x.data.photo)}" alt="" loading="lazy">` : ''}</article></div>`; }).join('')}</div>` : empty(ic.line, 'The story starts soon', 'The first big moment will be written here.')}</section>`; },
+  generations() { const l = items('generation').sort((a, b) => (a.title < b.title ? 1 : -1)); return `<section class="wrap enter">${head('Generations', 'The people who led the club. Each year stays here for good.', ['more', 'More'])}<div class="stack">${l.map((g) => `<article class="card"><div class="row between" style="margin-bottom:20px"><h2>${esc(g.title)}</h2>${g.data.motto ? `<span class="tag">${esc(g.data.motto)}</span>` : ''}</div><div class="faces">${(g.data.leaders || []).map((p) => `<div class="face">${url(p.photo) ? `<img src="${url(p.photo)}" alt="" loading="lazy">` : `<i aria-hidden="true">${esc(p.name.split(' ').filter(Boolean).slice(0, 2).map((s) => s[0]).join(''))}</i>`}<b>${esc(p.name)}</b><small>${esc(p.position)}</small></div>`).join('')}</div></article>`).join('')}</div></section>`; },
+  wall() { const l = D.stage.filter((x) => x.kind === 'message').sort(byDate); return `<section class="wrap enter">${head('The wall', 'Thank-yous, goodbyes and good wishes from our members.', ['more', 'More'])}<div class="row" style="margin-bottom:20px">${sendBtn('message', 'Leave a message')}</div>${l.length ? `<div class="wall">${l.map((x) => `<article class="card"><p class="pre">${esc(x.text)}</p><p class="muted small" style="margin:12px 0"><b>${esc(x.by)}</b> · ${long(x.date)}</p>${reacts(x.id, 'A message on the English Club wall', 'wall')}</article>`).join('')}</div>` : empty(ic.heart, 'The wall is empty', 'Leave the first message.', sendBtn('message', 'Write it now'))}</section>`; },
+  letter() {
+    const l = items('letter').sort((a, b) => ((a.data.opens || '9') < (b.data.opens || '9') ? -1 : 1));
+    return `<section class="wrap narrow enter">${head('Letter to the future', '', ['more', 'More'])}${l.map((x) => (x.data.sealed || !x.data.text ? `<div class="center stack" style="margin-bottom:44px"><div class="env" aria-hidden="true"><b>EC</b></div><h2>${esc(x.title)}</h2><p class="muted">${x.data.from ? 'From ' + esc(x.data.from) + '. ' : ''}${x.data.opens ? 'Nobody can read it until ' + long(x.data.opens) + '.' : 'The opening day will be announced.'}</p>${x.data.opens ? countdown({ date: x.data.opens, data: {} }) : ''}</div>` : `<article class="paper" style="margin-bottom:34px"><h2 style="margin-bottom:18px">${esc(x.title)}</h2><p class="pre">${esc(x.data.text)}</p><p style="margin-top:22px"><b>${esc(x.data.from)}</b></p></article>`)).join('') || empty(ic.mail, 'No letter yet', 'One day a sealed letter will wait here for the next generation.')}</section>`;
+  },
+  about() { return `<section class="wrap narrow enter">${head('Speak. Read. Write. Create. Lead.', esc(D.settings.about), ['more', 'More'])}<div class="row" style="margin-bottom:26px">${join()}</div><div class="card list" style="padding:8px 18px"><a href="#generations"><span class="badge">${ic.people}</span><span><b>Our leaders</b><small>${esc(D.settings.year)}</small></span><span class="go">${ic.go}</span></a><a href="#story"><span class="badge">${ic.line}</span><span><b>Our story</b><small>How the club grew</small></span><span class="go">${ic.go}</span></a></div><div class="card gap stack"><h3>Your privacy</h3><p class="muted">When you send work, only the club leaders see your full name. The website shows the name you choose. If you want something of yours taken down, tell any club leader.</p></div><p class="center gap"><a class="link" href="studio/">Club leaders: open the Studio</a></p></section>`; },
+  send(k) {
+    k = k || 'poem'; const chId = k.startsWith('challenge-') ? k.slice(10) : '', c = chId && one(chId), kind = chId ? 'challenge' : KIND[k] ? k : 'poem'; if (chId && !c) return gone();
+    if (D.settings.sendOpen !== 'yes' || !API) return `<section class="wrap narrow">${empty(ic.pen, 'Sending is closed', 'Please come back later.', '<a class="btn" href="#home">Go home</a>')}</section>`;
+    const d = store.get('draft', {}), v = (n) => esc(d[n] || '');
+    return `<section class="wrap narrow enter">${head(kind === 'message' ? 'Leave a message' : c ? esc(c.title) : 'Send your work', c ? rich(c.data.text) : 'A club leader reads it first. Then it goes on the website.', [kind === 'message' ? 'wall' : 'stage', 'Back'])}<form class="form" id="send" data-kind="${kind}" data-ch="${chId}" novalidate>
+      ${kind === 'message' || c ? '' : `<div class="chips" style="margin-bottom:0" role="group" aria-label="What is it?">${['poem', 'story', 'speech', 'joke'].map((x) => `<button type="button" class="chip" data-do="kind" data-k="${x}" aria-pressed="${x === kind}">${KIND[x]}</button>`).join('')}</div>`}
+      ${kind === 'message' || c ? '' : `<label>Title<input name="title" maxlength="90" value="${v('title')}" autocomplete="off"></label>`}
+      <label>${kind === 'message' ? 'Your message' : 'Your writing'}<textarea name="text" maxlength="6000" spellcheck="true">${v('text')}</textarea><small id="words" aria-live="off">0 words</small></label>
+      <label>Your full name<input name="name" maxlength="80" value="${v('name')}" autocomplete="off"><small>Only the club leaders see this.</small></label>
+      <label>Your form<select name="form"><option value="">Choose</option>${['Form 1', 'Form 2', 'Form 3', 'Form 4', 'Form 5', 'Form 6', 'Teacher', 'Former student'].map((f) => `<option ${d.form === f ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
+      <div class="lab" role="group" aria-label="Name on the website">Name on the website<label class="pick"><input type="radio" name="show" value="first" ${!d.show || d.show === 'first' ? 'checked' : ''}><span>First name and form</span></label><label class="pick"><input type="radio" name="show" value="full" ${d.show === 'full' ? 'checked' : ''}><span>Full name and form</span></label><label class="pick"><input type="radio" name="show" value="pen" ${d.show === 'pen' ? 'checked' : ''}><span>A pen name</span></label><input name="pen" maxlength="40" value="${v('pen')}" placeholder="Your pen name" aria-label="Your pen name" autocomplete="off" ${d.show === 'pen' ? '' : 'hidden'}></div>
+      <label>School code<input name="code" maxlength="20" autocomplete="off" autocapitalize="characters" value="${v('code')}"><small>Ask any English Club leader for it.</small></label>
+      <label class="pick"><input type="checkbox" name="ok"><span>I wrote this myself, and the club may show it on the website.</span></label>
+      <p class="err" role="alert"></p><button class="btn main wide">Send it</button></form></section>`;
+  },
+};
+const gone = (h = 'home') => `<section class="wrap narrow">${empty(ic.info, 'This is not here any more', 'It may have been moved or taken down.', `<a class="btn main" href="#${h}">Go back</a>`)}</section>`;
+const gcal = (x) => { const z = (d) => d.toISOString().replace(/[-:]|\.\d+/g, ''), s = at(x.date, x.data.time), day = x.date.replace(/-/g, ''); return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: x.title, location: x.data.venue || '', details: link('events/' + x.id), dates: x.data.time ? z(s) + '/' + z(new Date(+s + 72e5)) : day + '/' + new Date(+at(x.date) + 1188e5).toISOString().slice(0, 10).replace(/-/g, '') }); };
+let calM = null, calD = '';
+const dated = () => D.items.filter((x) => (x.kind === 'meeting' || x.kind === 'event') && x.date).sort((a, b) => (a.date + (a.data.time || '') < b.date + (b.data.time || '') ? -1 : 1));
+const monthsTo = (d) => { const t = zone(); return (d.slice(0, 4) - t.getUTCFullYear()) * 12 + +d.slice(5, 7) - 1 - t.getUTCMonth(); };
+const calMonth = () => { if (calM == null) { const n = dated().find((x) => x.date >= today()); calM = n ? monthsTo(n.date) : 0; } return calM; }; // opens on the month of the next date
+const dayRow = (x) => { const ev = x.kind === 'event', in_ = `<span class="date ${ev ? '' : 'soft'}"><b>${fmt(x.date, { day: 'numeric' })}</b>${fmt(x.date, { weekday: 'short' })}</span><span><b>${esc(x.title)}</b><small>${ev ? 'Event' : 'Club meeting'}${x.data.time ? ' · ' + esc(x.data.time) : ''}${x.data.venue ? ' · ' + esc(x.data.venue) : ''}</small></span>`; return ev ? `<a href="#events/${x.id}">${in_}<span class="go">${ic.go}</span></a>` : `<div class="row-in ${x.date < today() ? 'gone' : ''}">${in_}</div>`; };
+const comingUp = () => { const l = dated().filter((x) => x.date >= today()).slice(0, 3); return l.length ? `<div class="card gap"><div class="row between"><h2>Coming up</h2><a class="link" href="#events">Open the calendar</a></div><p class="muted small" style="margin:0 0 6px">${fmt(l[0].date, { month: 'long', year: 'numeric' })}</p><div class="list days">${l.map((x, i) => (i && x.date.slice(0, 7) !== l[i - 1].date.slice(0, 7) ? `<p class="muted small">${fmt(x.date, { month: 'long', year: 'numeric' })}</p>` : '') + dayRow(x)).join('')}</div></div>` : ''; };
+function calendar() {
+  const t = zone(), a = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + calMonth(), 1)), y = a.getUTCFullYear(), m = a.getUTCMonth(), n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), off = (a.getUTCDay() + 6) % 7, ym = `${y}-${String(m + 1).padStart(2, '0')}`, all = dated().filter((x) => x.date.startsWith(ym)), name = (o) => a.toLocaleDateString('en-GB', Object.assign({ timeZone: 'UTC' }, o)); let h = '';
+  for (let i = 1; i <= n; i++) { const d = `${ym}-${String(i).padStart(2, '0')}`, l = all.filter((x) => x.date === d), c = d === today() ? 'now' : ''; h += l.length ? `<button class="${c} ${l.some((x) => x.kind === 'event') ? 'ev' : 'mt'}" data-do="day" data-d="${d}" aria-pressed="${calD === d}" aria-label="${i} ${name({ month: 'long' })}: ${esc(l.map((x) => x.title).join(', '))}">${i}</button>` : `<span class="${c}">${i}</span>`; }
+  const list = calD ? all.filter((x) => x.date === calD) : all;
+  return `<div class="row between" style="margin-bottom:10px"><button class="round" style="background:none" data-do="month" data-by="-1" aria-label="Month before">${ic.back}</button><h2 aria-live="polite">${name({ month: 'long', year: 'numeric' })}</h2><button class="round" style="background:none" data-do="month" data-by="1" aria-label="Next month">${ic.go}</button></div><div class="cal">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((x) => `<small>${x}</small>`).join('')}${'<span></span>'.repeat(off)}${h}</div><p class="keyline"><span><i class="mt"></i>Club meeting</span><span><i class="ev"></i>Event</span></p><p class="muted small" style="margin:0 4px">Dates can change. Look here before you come.</p>${list.length ? `<div class="list days">${list.map(dayRow).join('')}</div>` : '<p class="muted center" style="padding:16px 0 6px">Nothing is planned for this month yet.</p>'}${calD ? `<button class="link" data-do="day" data-d="${calD}">Show the whole month</button>` : ''}`;
+}
+
+// ---------- games ----------
+function game() { const n = dayNo(), s = store.get('five', {}), last = s.last === n ? s : { rows: [] }, streak = s.won && (s.last === n || s.last === n - 1) ? s.streak : 0; return { n, rows: last.rows || [], done: !!last.done, won: !!(last.done && last.won), streak: s.last === n && !s.done ? s.keep || 0 : streak }; }
+const answer = () => FIVE[mod(dayNo() * 89 + 17, FIVE.length)];
+const marks = (g, a) => { const r = Array(5).fill('miss'), left = a.split(''); for (let i = 0; i < 5; i++) if (g[i] === a[i]) { r[i] = 'hit'; left[i] = ''; } for (let i = 0; i < 5; i++) if (r[i] !== 'hit' && left.includes(g[i])) { r[i] = 'near'; left[left.indexOf(g[i])] = ''; } return r; };
+let typed = '', bee = null, quiz = null, timer = null, turnNew = false;
+const games = {
+  word() {
+    const g = game(), a = answer(), key = {}; g.rows.forEach((w) => marks(w, a).forEach((m, i) => { const o = key[w[i]]; if (o !== 'hit' && !(o === 'near' && m === 'miss')) key[w[i]] = m; }));
+    const row = (r) => { const w = g.rows[r]; if (w) { const m = marks(w, a); return `<div class="${turnNew && r === g.rows.length - 1 ? 'turn' : ''}">${[...w].map((c, i) => `<i class="${m[i]}" style="--i:${i}" aria-label="${c}: ${{ hit: 'right place', near: 'wrong place', miss: 'not in the word' }[m[i]]}">${c}</i>`).join('')}</div>`; } const t = r === g.rows.length && !g.done ? typed : ''; return `<div ${r === g.rows.length ? 'id="nowRow"' : ''}>${[0, 1, 2, 3, 4].map((i) => `<i class="${t[i] ? 'on' : ''}">${t[i] || ''}</i>`).join('')}</div>`; };
+    const k = (l) => `<button data-do="key" data-k="${l}" class="${key[l] || ''}">${l}</button>`;
+    const end = g.done ? `<div class="center stack" style="justify-items:center"><h2>${g.won ? ['Genius!', 'Brilliant!', 'Excellent!', 'Well done!', 'Good work!', 'Just in time!'][g.rows.length - 1] : `The word was “${a}”`}</h2><p class="muted">${g.won && g.streak ? `${g.streak} day${g.streak === 1 ? '' : 's'} in a row. ` : ''}The next word opens at midnight.</p><div class="row"><button class="btn main" data-do="shareGame">${ic.share}Share my result</button><a class="btn" href="#play">More games</a></div></div>` : `<div class="keys">${['qwertyuiop', 'asdfghjkl'].map((r) => `<div>${[...r].map(k).join('')}</div>`).join('')}<div><button class="big" data-do="key" data-k="enter">Enter</button>${[...'zxcvbnm'].map(k).join('')}<button class="big" data-do="key" data-k="del" aria-label="Delete">Del</button></div></div>`;
+    return `<section class="wrap narrow"><a class="back" href="#play">${ic.back}Play</a><div class="center" style="margin-bottom:16px"><h2>Word of five</h2>${g.rows.length ? '' : '<p class="muted small">Green: right place. Gold: in the word, wrong place.</p>'}</div><div class="board">${[0, 1, 2, 3, 4, 5].map(row).join('')}</div>${end}</section>`;
+  },
+  bee() {
+    if (!bee) return `<section class="wrap narrow enter">${head('Spelling bee', 'You hear a word. You spell it. Ten words in each round, like the real competition.', ['play', 'Play'])}<div class="cols two"><button class="card tile" data-do="bee" data-l="j"><h3>Junior</h3><p class="muted">Everyday words that many people spell wrong.</p></button><button class="card tile" data-do="bee" data-l="s"><h3>Senior</h3><p class="muted">Strong words for debates and essays.</p></button></div><div class="row gap"><span class="muted">Reading voice</span>${voicePick()}</div></section>`;
+    if (bee.i >= bee.list.length) { const b = bee; return `<section class="wrap narrow enter"><div class="card empty"><h1>${b.good} out of ${b.list.length}</h1><p>${b.good === b.list.length ? 'Perfect. You are ready for the stage!' : b.good >= 7 ? 'Strong spelling. One more round?' : 'Every champion started here. Try again.'}</p>${b.bad.length ? `<p>Learn these: <b class="gold">${b.bad.join(', ')}</b></p>` : ''}<div class="row" style="justify-content:center"><button class="btn main" data-do="bee" data-l="${b.l}">Play again</button><button class="btn" data-do="share" data-t="I spelled ${b.good} out of ${b.list.length} words in the English Club spelling bee. Can you beat me?" data-h="play/bee">${ic.share}Challenge a friend</button><button class="btn" data-do="beeEnd">Change level</button></div></div></section>`; }
+    const w = bee.list[bee.i]; return `<section class="wrap narrow"><button class="back" style="background:none;border:0;padding:0" data-do="beeEnd">${ic.back}Stop</button><div class="bar" style="--p:${bee.i / bee.list.length};margin:8px 0 26px"><i style="--p:${bee.i / bee.list.length}"></i></div><div class="stack center" style="justify-items:center"><button class="btn gold-b" data-do="say" data-t="${esc(w.w)}" style="min-height:84px;padding:0 38px;border-radius:42px;font-size:20px">${ic.hear}Hear the word</button><div class="row"><button class="link" data-do="slow">Slower</button></div><p class="mean">Clue: ${esc(w.mean)}.</p></div>${bee.shown ? `<div class="card center stack gap" style="justify-items:center"><p>${bee.right ? '<b class="gold">Correct!</b>' : `You wrote <b>${esc(bee.wrote || 'nothing')}</b>. It is spelled`}</p><h2>${esc(w.w)}</h2><button class="btn main" data-do="beeNext">${bee.i === bee.list.length - 1 ? 'See my score' : 'Next word'}</button></div>` : `<form class="form gap" id="beeForm"><label>Spell it<input name="w" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="30"></label><button class="btn main wide">Check</button></form>`}</section>`;
+  },
+  quiz() {
+    if (!quiz) quiz = { list: shuffle(QUIZ).slice(0, 5).map((q) => Object.assign({}, q, { opts: shuffle([q.right, ...q.wrong]) })), i: 0, good: 0, pick: null };
+    if (quiz.i >= 5) return `<section class="wrap narrow enter"><div class="card empty"><h1>${quiz.good} out of 5</h1><p>${quiz.good === 5 ? 'Full marks!' : quiz.good >= 3 ? 'Good work.' : 'Now you know more than you did a minute ago.'}</p><div class="row" style="justify-content:center"><button class="btn main" data-do="quizNew">Play again</button><a class="btn" href="#play">More games</a></div></div></section>`;
+    const q = quiz.list[quiz.i], p = quiz.pick; return `<section class="wrap narrow"><a class="back" href="#play">${ic.back}Play</a><div class="bar" style="margin:8px 0 26px"><i style="--p:${quiz.i / 5}"></i></div><h2 style="margin-bottom:20px">${esc(q.q)}</h2><div class="opts">${q.opts.map((o, i) => `<button class="opt ${p != null ? (o === q.right ? 'hit' : i === p ? 'miss' : '') : ''}" data-do="quizPick" data-i="${i}" ${p != null ? 'disabled' : ''}><span>${esc(o)}</span></button>`).join('')}</div>${p != null ? `<div class="card stack gap"><p><b class="gold">${q.opts[p] === q.right ? 'Correct.' : 'Not this time.'}</b> ${esc(q.why)}</p><button class="btn main" data-do="quizNext">${quiz.i === 4 ? 'See my score' : 'Next question'}</button></div>` : ''}</section>`;
+  },
+  debate() { return `<section class="wrap narrow enter">${head('Debate spinner', '', ['play', 'Play'])}<div class="card stack" style="justify-items:center"><p class="motion" id="motion" aria-live="polite">Press spin for a motion.</p><p id="side" class="tag" hidden></p><div class="row" style="justify-content:center"><button class="btn main" data-do="spin">Spin</button><a class="btn" href="#play/timer">${ic.clock}Open the timer</a></div></div></section>`; },
+  timer() { const t = timer = timer || { len: 120, left: 120, on: 0, topic: '' }; return `<section class="wrap narrow">${head('Speech timer', '', ['play', 'Play'])}<div class="chips" role="group" aria-label="Minutes">${[1, 2, 3, 5, 7].map((m) => `<button class="chip" data-do="len" data-m="${m}" aria-pressed="${t.len === m * 60}">${m} min</button>`).join('')}</div><div class="center stack" style="justify-items:center"><p class="mean" id="topic" style="min-height:2.6em">${esc(t.topic)}</p><div class="ring" id="ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92"/><circle class="arc" cx="100" cy="100" r="92" pathLength="100" stroke-dasharray="100"/></svg><b role="timer"></b></div><p class="muted small">Gold: speak. Orange: 30 seconds left. Red: stop.</p><div class="row" style="justify-content:center"><button class="btn main" data-do="timer">${t.on ? 'Pause' : t.left < t.len ? 'Continue' : 'Start'}</button><button class="btn" data-do="timerReset">Reset</button><button class="btn" data-do="topic">Give me a topic</button></div></div></section>`; },
+};
+const redraw = () => { $('#main').innerHTML = pages.play(route[1]); after(); };
+function key(k) {
+  const g = game(); if (g.done || route[1] !== 'word') return; turnNew = false;
+  if (k === 'del') typed = typed.slice(0, -1); else if (/^[a-z]$/.test(k) && typed.length < 5) typed += k;
+  else if (k === 'enter') {
+    if (typed.length < 5) { const r = $('#nowRow'); r.classList.remove('no'); void r.offsetWidth; r.classList.add('no'); return toast('The word needs five letters.'); }
+    const rows = [...g.rows, typed], won = typed === answer(), done = won || rows.length === 6;
+    store.set('five', { last: g.n, rows, done, won, keep: g.streak, streak: won ? g.streak + 1 : 0 }); typed = ''; turnNew = true; if (won) setTimeout(party, 850);
   }
+  redraw(); turnNew = false;
+}
+function party() { FX.play('win'); if (calm) return; for (let i = 0; i < 34; i++) { const s = document.createElement('span'); s.className = 'fly'; s.style.cssText = `left:50vw;top:38vh;width:14px;height:14px;border-radius:50%;background:${i % 3 ? 'radial-gradient(circle at 30% 30%,#fff3cd,#c08d39)' : 'radial-gradient(circle at 30% 30%,#ef8d9c,#8c1a2f)'}`; document.body.append(s); const a = Math.random() * 6.28, d = 120 + Math.random() * 260; s.animate([{ transform: 'scale(.3)' }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(1.3)`, offset: .5 }, { transform: `translate(${Math.cos(a) * d * 1.2}px,${Math.sin(a) * d + 340}px) scale(.4)`, opacity: 0 }], { duration: 1500 + Math.random() * 700, easing: 'cubic-bezier(.15,.7,.4,1)' }).onfinish = () => s.remove(); } }
+let lock = null;
+function tick() {
+  const t = timer; if (!t) return; if (t.on) { const over = t.left; t.left = Math.max(0, (t.end - Date.now()) / 1000); if (over > 30 && t.left <= 30 && t.len > 30 && navigator.vibrate) navigator.vibrate(120); if (!t.left) { t.on = 0; if (navigator.vibrate) navigator.vibrate([200, 100, 200]); if (lock) { lock.release().catch(() => {}); lock = null; } const b = $('[data-do="timer"]'); if (b) b.textContent = 'Start'; } }
+  const r = $('#ring'); if (!r) return; const s = Math.ceil(t.left); $('b', r).textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; $('.arc', r).style.strokeDashoffset = 100 - (t.left / t.len) * 100; r.className = 'ring ' + (!t.left ? 'over' : t.left <= 30 && t.len > 30 ? 'warn' : '');
+}
 
-  // ---------- join buttons: the Google Form, or the How to join section ----------
-  document.querySelectorAll('[data-join]').forEach((a) => {
-    if (club.joinFormUrl) { a.href = club.joinFormUrl; a.target = '_blank'; a.rel = 'noopener'; }
-    else { a.href = 'about.html#join'; a.removeAttribute('target'); }
-  });
+// ---------- magazine: pages really turn ----------
+let mag = null;
+function openBook() {
+  const el = $('#book'); if (!el) { mag = null; return; }
+  const x = one(el.dataset.id), p = (x.data.pages || []).filter(url), two = innerWidth >= 860, ratio = mag && mag.id === x.id ? mag.ratio : .707, page = mag && mag.id === x.id ? mag.page : 0;
+  mag = { id: x.id, p, two, ratio, page: Math.min(page, p.length - 1) };
+  const room = Math.min(innerWidth - 32, 1080), h = Math.min(innerHeight * (two ? .74 : .66), (two ? room / 2 : room) / ratio), w = h * ratio; el.style.height = h + 'px'; el.style.width = (two ? w * 2 : w) + 'px'; el.className = 'book ' + (two ? 'two' : 'one');
+  const img = (i) => (p[i] ? `<img src="${url(p[i])}" alt="Page ${i + 1}" ${i > 3 ? 'loading="lazy"' : ''}>` : ''), n = two ? Math.ceil((p.length + 1) / 2) : p.length;
+  el.innerHTML = Array.from({ length: n }, (_, i) => `<div class="leaf" style="width:${w}px;left:${two ? w : 0}px"><div class="fr">${img(two ? i * 2 : i)}</div><div class="bk">${two ? img(i * 2 + 1) : ''}</div></div>`).join('');
+  const f = $('img', el); if (f) f.onload = () => { const r = f.naturalWidth / f.naturalHeight; if (mag && Math.abs(r - mag.ratio) > .02 && r > .4 && r < 2.5) { mag.ratio = r; openBook(); } };
+  place();
+}
+function place() { const l = $$('.leaf'), cut = mag.two ? Math.ceil(mag.page / 2) : mag.page; l.forEach((e, i) => { e.classList.toggle('gone', i < cut); e.style.zIndex = i < cut ? i + 1 : l.length - i; }); const a = mag.two ? cut * 2 : mag.page + 1; $('#pageNo').textContent = mag.two && cut && a < mag.p.length ? `${a}–${a + 1} of ${mag.p.length}` : `${mag.two ? Math.max(1, Math.min(a, mag.p.length)) : a} of ${mag.p.length}`; }
+function turn(by) { if (!mag) return; const step = mag.two ? 2 : 1, cut = mag.two ? Math.ceil(mag.page / 2) : mag.page, max = mag.two ? Math.floor(mag.p.length / 2) : mag.p.length - 1, to = Math.max(0, Math.min(max, cut + by)); mag.page = to * step; place(); if (to !== cut) { const e = $$('.leaf')[by > 0 ? cut : to]; e.style.zIndex = 99; setTimeout(() => mag && place(), calm ? 0 : 860); } }
 
-  // ---------- simple text fields ----------
-  document.querySelectorAll('[data-k]').forEach((el) => {
-    const v = el.dataset.k.split('.').reduce((o, k) => o && o[k], S);
-    if (v) el.textContent = v;
-  });
-  const yr = $('#yr'); if (yr) yr.textContent = new Date().getFullYear();
-  const chips = $('#mottoChips');
-  if (chips && club.motto) chips.innerHTML = club.motto.split('·').map((w) => w.trim()).filter(Boolean).map((w) => `<li>${esc(w)}</li>`).join('');
+// ---------- photos ----------
+let pv = null;
+function photo(list, caps, i) { pv = { list, caps, i: mod(i, list.length) }; const b = $('#box'); b.innerHTML = `<img src="${url(list[pv.i])}" alt=""><p>${esc(caps[pv.i] || '')}</p><div class="row">${list.length > 1 ? `<button class="btn" data-do="pv" data-by="-1" aria-label="Photo before">${ic.back}</button>` : ''}<button class="btn" data-do="close">Close</button>${list.length > 1 ? `<button class="btn" data-do="pv" data-by="1" aria-label="Next photo">${ic.go}</button>` : ''}</div>`; if (!b.open) b.showModal(); }
 
-  // ---------- events ----------
-  const events = S.events || [];
-  const upcoming = events.filter((e) => !e.date || parse(e.date) >= today).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
-  const past = events.filter((e) => e.date && parse(e.date) < today).sort((a, b) => b.date.localeCompare(a.date));
-  const daysTo = (d) => Math.round((parse(d) - today) / 864e5);
-  const evCard = (e) => {
-    const d = parse(e.date);
-    const box = d ? `<div class="date" aria-hidden="true"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-GB', { month: 'short' })}</span></div>`
-      : `<div class="date tba" aria-hidden="true"><b>TBA</b><span>Soon</span></div>`;
-    let pill = '';
-    if (d) { const n = daysTo(e.date); pill = n === 0 ? '<span class="pill soon">Today</span>' : n === 1 ? '<span class="pill soon">Tomorrow</span>' : n > 1 && n <= 14 ? `<span class="pill soon">In ${n} days</span>` : ''; }
-    else pill = '<span class="pill">Date to be set</span>';
-    const meta = [
-      `<span>${svg(I.cal)}${d ? long(e.date) : 'Date to be announced'}</span>`,
-      e.time ? `<span>${svg(I.clock)}${esc(e.time)}</span>` : '',
-      e.venue ? `<span>${svg(I.pin)}${esc(e.venue)}</span>` : '',
-    ].join('');
-    return `<article class="ev reveal"><div class="ev-top">${box}${pill}</div><h3>${esc(e.title)}</h3><p class="meta">${meta}</p><p>${esc(e.text)}</p>
-      ${e.poster ? `<button class="poster" type="button" data-lb="${esc(e.poster)}" data-cap="${esc(e.title)}" aria-label="Open the poster for ${esc(e.title)}"><img src="${esc(e.poster)}" alt="Poster: ${esc(e.title)}" loading="lazy"></button>` : ''}</article>`;
-  };
-  const tbdList = $('#tbdList');
-  const evList = $('#eventList');
-  if (evList) {
-    // On the Events page the undated events have their own list under the calendar.
-    const list = tbdList ? upcoming.filter((e) => e.date) : upcoming;
-    evList.innerHTML = list.length ? limit(evList, list).map(evCard).join('')
-      : tbdList ? empty('No dates confirmed yet', 'Planned events are listed under “Date to be set” in the calendar section above.')
-      : empty('No events announced yet', 'New events go up here as soon as their dates are confirmed.');
-  }
-  if (tbdList) {
-    const tbd = upcoming.filter((e) => !e.date);
-    if (tbd.length) { $('#tbdWrap').hidden = false; tbdList.innerHTML = tbd.map(evCard).join(''); }
-  }
-  const pastWrap = $('#pastWrap');
-  if (pastWrap && past.length) {
-    pastWrap.hidden = false;
-    $('#pastList').innerHTML = past.map((e) => `<div><b>${esc(e.title)}</b><small>${long(e.date)}${e.venue ? ' · ' + esc(e.venue) : ''}</small></div>`).join('');
-  }
+// ---------- floating glass letters behind the word ----------
+let beads = null;
+function startBeads() {
+  const c = $('#beads'); beads = null; if (!c) return; const x = c.getContext('2d'), dpr = Math.min(devicePixelRatio || 1, 2); let W, H, list = [], mx = -999, my = -999;
+  const light = document.documentElement.dataset.theme === 'light';
+  const make = (ch, r) => { const s = document.createElement('canvas'), g = s.getContext('2d'); s.width = s.height = r * 2 * dpr; g.scale(dpr, dpr); g.translate(r, r); let f = g.createRadialGradient(-r * .35, -r * .42, r * .05, 0, 0, r); f.addColorStop(0, light ? 'rgba(255,255,255,.95)' : 'rgba(255,246,226,.55)'); f.addColorStop(.35, light ? 'rgba(255,238,215,.5)' : 'rgba(255,214,170,.12)'); f.addColorStop(.8, light ? 'rgba(205,140,120,.2)' : 'rgba(190,40,70,.13)'); f.addColorStop(1, light ? 'rgba(160,110,50,.5)' : 'rgba(255,220,160,.5)'); g.fillStyle = f; g.beginPath(); g.arc(0, 0, r - 1, 0, 6.3); g.fill(); g.fillStyle = light ? 'rgba(109,18,32,.55)' : 'rgba(255,232,190,.72)'; g.font = `800 ${r * 1.05}px "Bricolage Grotesque", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 0, r * .06); return s; };
+  const size = () => { W = c.clientWidth; H = c.clientHeight; c.width = W * dpr; c.height = H * dpr; const n = W < 700 ? 13 : 24, L = shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')); list = Array.from({ length: n }, (_, i) => { const r = 14 + Math.random() * (W < 700 ? 18 : 30), wide = W >= 700; return { r, x: wide ? W * (.52 + Math.random() * .48) : Math.random() * W, y: wide ? Math.random() * H : (i % 2 ? Math.random() * H * .24 : H * (.72 + Math.random() * .28)), vx: (Math.random() - .5) * .3, vy: (Math.random() - .5) * .3, s: make(L[i], r) }; }); };
+  const me = beads = { frame() {
+    if (beads !== me || !c.isConnected) return; if (!document.hidden && scrollY < H) {
+      x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+      for (const b of list) { const dx = b.x - mx, dy = b.y - my, d = Math.hypot(dx, dy), near = 90 + b.r; if (d < near && d > 1) { b.vx += (dx / d) * (near - d) * .012; b.vy += (dy / d) * (near - d) * .012; } b.vx = b.vx * .985 + (Math.random() - .5) * .018; b.vy = b.vy * .985 + (Math.random() - .5) * .018; b.x += b.vx; b.y += b.vy; const lo = W >= 700 ? W * .46 : 0; if (b.x < lo + b.r) { b.x = lo + b.r; b.vx = Math.abs(b.vx) * .8; } if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * .8; } if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy) * .8; } if (b.y > H - b.r) { b.y = H - b.r; b.vy = -Math.abs(b.vy) * .8; } }
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], b = list[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, o = a.r + b.r - d; if (o > 0) { const ux = dx / d, uy = dy / d; a.x -= ux * o / 2; a.y -= uy * o / 2; b.x += ux * o / 2; b.y += uy * o / 2; const v = (b.vx - a.vx) * ux + (b.vy - a.vy) * uy; if (v < 0) { a.vx += v * ux * .9; a.vy += v * uy * .9; b.vx -= v * ux * .9; b.vy -= v * uy * .9; } } }
+      for (const b of list) x.drawImage(b.s, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+    } if (!calm) requestAnimationFrame(me.frame); }, size, move(e) { const r = c.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; }, off() { mx = my = -999; } };
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { if (beads !== me) return; size(); me.frame(); });
+}
+addEventListener('pointermove', (e) => beads && beads.move(e), { passive: true }); addEventListener('pointerdown', (e) => beads && beads.move(e), { passive: true });
+['pointerup', 'pointercancel'].forEach((n) => addEventListener(n, (e) => { if (e.pointerType !== 'mouse' && beads) beads.off(); }, { passive: true }));
 
-  // next event countdown
-  const nextBox = $('#nextEvent'), next = upcoming.find((e) => e.date);
-  if (nextBox && next) {
-    const target = parse(next.date);
-    const tick = () => {
-      const ms = Math.max(0, target - new Date()), days = Math.floor(ms / 864e5), hrs = Math.floor(ms / 36e5) % 24, mins = Math.floor(ms / 6e4) % 60;
-      nextBox.innerHTML = `<div class="next"><div><p class="lbl">Next event</p><h3>${esc(next.title)}</h3><p>${long(next.date)}${next.time ? ' · ' + esc(next.time) : ''}${next.venue ? ' · ' + esc(next.venue) : ''}</p></div>
-        <div class="count" role="timer" aria-label="Time until the event: ${days} days, ${hrs} hours, ${mins} minutes"><div><b>${days}</b><span>days</span></div><div><b>${hrs}</b><span>hours</span></div><div><b>${mins}</b><span>minutes</span></div></div></div>`;
-    };
-    tick(); setInterval(tick, 30000);
-  }
+// ---------- moving between pages ----------
+let route = ['home'], places = {}, now = '';
+const parent = { post: 'home', send: 'stage', magazine: 'more', polls: 'more', photos: 'more', story: 'more', generations: 'more', wall: 'more', letter: 'more', about: 'more' };
+function tabs() {
+  const t = parent[route[0]] || route[0], nav = $('#tabs'); document.documentElement.dataset.tab = t;
+  if (nav.children.length < 2) nav.insertAdjacentHTML('beforeend', TABS.map(([h, n]) => `<a href="#${h}" data-t="${h}">${ic[h]}<span>${n}</span></a>`).join(''));
+  $$('a', nav).forEach((a) => (a.dataset.t === t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  $('[data-t="events"]').classList.toggle('has-dot', items('event').some(isLive)); $('[data-t="play"]').classList.toggle('has-dot', !game().done);
+  const a = $(`[data-t="${t}"]`), p = $('.pill'), was = p.dataset.x ? [+p.dataset.x, +p.dataset.w] : null, x = a.offsetLeft, w = a.offsetWidth;
+  p.style.width = w + 'px'; p.style.transform = `translateX(${x}px)`; p.dataset.x = x; p.dataset.w = w;
+  if (was && was[0] !== x && !calm) { const l = Math.min(was[0], x), far = Math.abs(x - was[0]); p.animate([{ transform: `translateX(${was[0]}px)`, width: was[1] + 'px' }, { transform: `translateX(${l + far * .15}px) scaleY(.8)`, width: w + far * .7 + 'px', offset: .4 }, { transform: `translateX(${x}px) scale(1.04)`, width: w + 'px', offset: .78 }, { transform: `translateX(${x}px)`, width: w + 'px' }], { duration: 480, easing: 'cubic-bezier(.3,.7,.3,1)' }); }
+}
+function draw(quiet) {
+  const h = decodeURIComponent(location.hash.slice(1)) || 'home', p = h.split('/'); route = pages[p[0]] ? p : ['home'];
+  if (now && !quiet) places[now] = scrollY; const back = !draw.link && places[h]; draw.link = false; if (!quiet) { hush(); typed = ''; calM = null; calD = ''; if (route[0] !== 'play' || route[1] !== 'quiz') quiz = null; if (route[1] !== 'bee') bee = null; }
+  now = h; const m = $('#main'), keep = quiet && beads && $('#beads'); m.innerHTML = pages[route[0]](route[1]); if (keep) $('#beads').replaceWith(keep); if (quiet) $$('.enter').forEach((e) => e.classList.remove('enter')); else $$('.enter').forEach((e) => [...e.children].forEach((c, i) => c.style.setProperty('--d', Math.min(i, 8))));
+  const t = $('h1', m) || $('h2', m), own = route[0] === 'magazine' && route[1] && one(route[1]); document.title = (own ? own.title + ' · English Club' : route[0] === 'home' || !t ? 'English Club' : t.textContent + ' · English Club') + ' · Lumumba Secondary School';
+  if (!quiet) { scrollTo(0, back || 0); if (draw.once) m.focus({ preventScroll: true }); } draw.once = true; tabs(); after(keep);
+}
+function after(keep) { if (route[0] === 'home') { if (!keep) startBeads(); } else beads = null; if (route[0] === 'magazine' && route[1]) openBook(); else mag = null; tick(); clocks(); const f = $('#send'); if (f) count(f); const b = $('#beeForm input'); if (b) b.focus(); }
+function clocks() { $$('[data-until]').forEach((c) => { let s = Math.max(0, Math.floor((c.dataset.until - Date.now()) / 1000)); const v = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60]; $$('b', c).forEach((b, i) => { if (b.textContent !== String(v[i])) b.textContent = v[i]; }); }); }
+const count = (f) => { const n = (f.elements.text.value.trim().match(/\S+/g) || []).length; $('#words').textContent = n + (n === 1 ? ' word' : ' words'); };
 
-  // ---------- events calendar (Events page) ----------
-  // Month view built from the dated events in data.js. Structure and keyboard
-  // behaviour adapted from the 21st.dev "Editorial Calendar" (plain JS, no React).
-  const calEl = $('#cal'), agendaEl = $('#agenda');
-  if (calEl && agendaEl) {
-    const byDay = {};
-    events.filter((e) => e.date).forEach((e) => { (byDay[e.date] = byDay[e.date] || []).push(e); });
-    const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const WD_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    let month = new Date(today.getFullYear(), today.getMonth(), 1);
-    let selected = null, focusKey = todayKey, dir = 0;
-    const nextDated = upcoming.find((e) => e.date);
-    const agItem = (e) => `<li><b>${esc(e.title)}</b><small>${long(e.date)}${e.time ? ' · ' + esc(e.time) : ''}${e.venue ? ' · ' + esc(e.venue) : ''}</small>${e.text ? `<p>${esc(e.text)}</p>` : ''}</li>`;
-    const jumpBtn = () => nextDated ? `<button class="btn btn-ghost ag-next" type="button" data-jump="${esc(nextDated.date)}">Next: ${esc(nextDated.title)}${svg(I.right, 2)}</button>` : '';
+// ---------- taps ----------
+async function choose(key, choice, q, paint) { // shows the choice at once, then keeps the real numbers from the storage
+  const was = mine[key], v = D.votes[key] = Object.assign({}, D.votes[key]), old = Object.assign({}, v); if (was != null && was !== '') v[was] = Math.max(0, (v[was] || 1) - 1); if (choice !== '') v[choice] = (v[choice] || 0) + 1;
+  mine[key] = choice === '' ? undefined : choice; paint(); try { const r = await ask(q); D.votes[key] = r.votes; store.set('mine', mine); store.set('data', D); } catch (e) { mine[key] = was; D.votes[key] = old; toast(e.message); } paint();
+}
+const acts = {
+  skip(b, e) { e.preventDefault(); $('#main').focus(); },
+  theme() { const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light', f = () => { document.documentElement.dataset.theme = t; try { localStorage.setItem('ec-theme', t); } catch (e) { /* off */ } theme(); if (route[0] === 'home') startBeads(); }; if (document.startViewTransition && !calm) document.startViewTransition(f); else f(); },
+  sound(b) { FX.set(!FX.on); b.setAttribute('aria-checked', FX.on); }, go(b) { location.replace('#' + b.dataset.h); }, say(b) { say(b.dataset.t); }, share(b) { share(b.dataset.t, b.dataset.h); },
+  react(b) {
+    const id = b.parentNode.dataset.id, key = 'r:' + id, k = b.dataset.k, c = mine[key] === k ? '' : k;
+    if (c && !calm) { const r = b.getBoundingClientRect(); for (let i = 0; i < 5; i++) { const s = document.createElement('span'); s.className = 'fly'; s.textContent = FACES[k][0]; s.style.left = r.left + 8 + 'px'; s.style.top = r.top + 'px'; document.body.append(s); s.animate([{ transform: 'scale(.6)', opacity: 1 }, { transform: `translate(${(Math.random() - .5) * 110}px, ${-90 - Math.random() * 90}px) rotate(${(Math.random() - .5) * 70}deg) scale(1.25)`, opacity: 0 }], { duration: 850 + i * 90, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => s.remove(); } }
+    choose(key, c, { a: 'react', id, choice: c }, () => $$(`.react[data-id="${id}"] [data-k]`).forEach((x) => { const n = (D.votes[key] || {})[x.dataset.k] || ''; x.setAttribute('aria-pressed', mine[key] === x.dataset.k); x.lastChild.nodeType === 3 ? (x.lastChild.data = n) : x.append(String(n)); }));
+  },
+  vote(b) { const el = b.closest('[data-poll]'), id = el.dataset.poll, i = b.dataset.i; if (String(mine['p:' + id]) === i) return; choose('p:' + id, i, { a: 'vote', id, choice: i }, () => $$(`[data-poll="${id}"]`).forEach((e) => { const t = document.createElement('div'); t.innerHTML = pollCard(one(id)); $$('.opt', e).forEach((o, n) => { const s = $$('.opt', t)[n]; $('i', o).style.cssText = $('i', s).style.cssText; o.lastElementChild.textContent = s.lastElementChild.textContent; o.setAttribute('aria-pressed', s.getAttribute('aria-pressed')); }); $('small', e).textContent = $('small', t).textContent; })); },
+  photo(b) { const g = b.closest('[data-all]'), l = JSON.parse(g.dataset.all); photo(l, g.dataset.caps ? JSON.parse(g.dataset.caps) : l.map(() => g.dataset.cap), +b.dataset.i); }, pv(b) { photo(pv.list, pv.caps, pv.i + +b.dataset.by); }, close() { $('#box').close(); },
+  month(b) { calM = calMonth() + +b.dataset.by; calD = ''; $('#calbox').innerHTML = calendar(); }, day(b) { calD = calD === b.dataset.d ? '' : b.dataset.d; $('#calbox').innerHTML = calendar(); const x = $(`[data-d="${b.dataset.d}"]`); if (x) x.focus({ preventScroll: true }); }, turn(b) { turn(+b.dataset.by); }, zoom() { photo(mag.p, mag.p.map((_, i) => 'Page ' + (i + 1)), Math.min(mag.page, mag.p.length - 1)); },
+  key(b) { key(b.dataset.k); }, shareGame() { const g = game(), a = answer(); share(`English Club · Word of five\n${g.won ? g.rows.length : 'X'}/6${g.streak > 1 ? ` · ${g.streak} days in a row` : ''}\n${g.rows.map((w) => marks(w, a).map((m) => ({ hit: '🟩', near: '🟨', miss: '⬛' }[m])).join('')).join('\n')}`, 'play/word'); },
+  bee(b) { const l = b.dataset.l; bee = { l, list: shuffle(l === 'j' ? JUNIOR : WORDS).slice(0, 10), i: 0, good: 0, bad: [], shown: false }; redraw(); say(bee.list[0].w); ready(bee.list[1].w); }, slow() { say(bee.list[bee.i].w, true); }, voice(b) { who = b.dataset.v; store.set('voice', who); $$('[data-do="voice"]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.v === who)); const w = bee && !bee.shown && bee.list[bee.i] ? bee.list[bee.i] : word(); say(w.w); }, beeEnd() { bee = null; redraw(); }, beeNext() { bee.i++; bee.shown = false; redraw(); if (bee.i < bee.list.length) { say(bee.list[bee.i].w); ready((bee.list[bee.i + 1] || {}).w); } },
+  quizPick(b) { quiz.pick = +b.dataset.i; const q = quiz.list[quiz.i]; const ok = q.opts[quiz.pick] === q.right; if (ok) quiz.good++; FX.play(ok ? 'good' : 'bad'); redraw(); }, quizNext() { quiz.i++; quiz.pick = null; redraw(); }, quizNew() { quiz = null; redraw(); },
+  spin(b) { const el = $('#motion'), s = $('#side'), end = MOTIONS[Math.floor(Math.random() * MOTIONS.length)]; s.hidden = true; let n = 0; b.disabled = true; const f = () => { el.textContent = n > 11 || calm ? end : MOTIONS[Math.floor(Math.random() * MOTIONS.length)]; if (n++ > 11 || calm) { s.textContent = Math.random() < .5 ? 'You speak FOR the motion' : 'You speak AGAINST the motion'; s.hidden = false; b.disabled = false; b.textContent = 'Spin again'; } else setTimeout(f, 50 + n * 14); }; f(); },
+  len(b) { timer.len = timer.left = b.dataset.m * 60; timer.on = 0; redraw(); }, topic() { timer.topic = TOPICS[Math.floor(Math.random() * TOPICS.length)]; $('#topic').textContent = timer.topic; },
+  timer(b) { const t = timer; if (t.on) { t.on = 0; b.textContent = 'Continue'; if (lock) { lock.release().catch(() => {}); lock = null; } } else { if (!t.left) t.left = t.len; t.on = 1; t.end = Date.now() + t.left * 1000; b.textContent = 'Pause'; if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { lock = l; }).catch(() => {}); } tick(); }, timerReset() { timer.on = 0; timer.left = timer.len; redraw(); },
+  kind(b) { const f = $('#send'); f.dataset.kind = b.dataset.k; $$('.chip', f).forEach((c) => c.setAttribute('aria-pressed', c === b)); },
+};
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (b && acts[b.dataset.do]) acts[b.dataset.do](b, e); });
+document.addEventListener('input', (e) => { const f = e.target.closest('#send'); if (!f) return; if (e.target.name === 'show') f.elements.pen.hidden = e.target.value !== 'pen'; count(f); const d = {}; ['title', 'text', 'name', 'form', 'pen', 'code'].forEach((n) => { if (f.elements[n]) d[n] = f.elements[n].value; }); d.show = f.elements.show.value; store.set('draft', d); });
+document.addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target;
+  if (f.id === 'beeForm') { const w = bee.list[bee.i].w, t = f.elements.w.value.trim(); if (!t) return toast('Write the word first.'); bee.shown = true; bee.wrote = t; bee.right = t.toLowerCase() === w.toLowerCase(); if (bee.right) bee.good++; else bee.bad.push(w); FX.play(bee.right ? 'good' : 'bad'); redraw(); $('[data-do="beeNext"]').focus(); return; }
+  const v = (n) => (f.elements[n] ? f.elements[n].value.trim() : ''), err = $('.err', f), b = $('.btn.main', f), kind = f.dataset.kind, bad = (m, n) => { err.textContent = m; if (n && f.elements[n].focus) f.elements[n].focus(); };
+  if (f.elements.title && kind !== 'joke' && !v('title')) return bad('Give your work a title.', 'title'); if (v('text').length < 10) return bad('Write a little more before you send it.', 'text'); if (v('name').length < 3) return bad('Write your full name. Only the club leaders see it.', 'name'); if (!v('form')) return bad('Choose your form.', 'form'); if (v('show') === 'pen' && !v('pen')) return bad('Write your pen name.', 'pen'); if (!v('code')) return bad('Write the school code.', 'code'); if (!f.elements.ok.checked) return bad('Tick the box to say you wrote this yourself.', 'ok');
+  err.textContent = ''; b.disabled = true; b.textContent = 'Sending…';
+  try { await ask({ a: 'send', kind, challenge: f.dataset.ch, title: v('title'), text: v('text'), name: v('name'), form: v('form'), show: v('show'), pen: v('pen'), code: v('code') }); store.set('draft', {}); $('#main').innerHTML = `<section class="wrap narrow enter"><div class="card empty"><span class="badge">${ic.heart}</span><h1>It's on its way</h1><p>A club leader will read it. When they approve it, everybody will see it here.</p><a class="btn main" href="#${kind === 'message' ? 'wall' : 'stage'}">${kind === 'message' ? 'See the wall' : 'See the Stage'}</a></div></section>`; scrollTo(0, 0); $('#main').focus(); party(); } catch (x) { bad(x.message); b.disabled = false; b.textContent = 'Send it'; }
+});
+addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const inField = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName); if ($('#box').open && pv && pv.list.length > 1 && /^Arrow(Left|Right)$/.test(e.key)) return photo(pv.list, pv.caps, pv.i + (e.key === 'ArrowLeft' ? -1 : 1)); if (mag && /^Arrow(Left|Right)$/.test(e.key)) return turn(e.key === 'ArrowLeft' ? -1 : 1); if (route[1] === 'word' && !inField) { if (e.key === 'Enter' && e.target.closest('button,a')) return; const k = e.key === 'Backspace' ? 'del' : e.key.toLowerCase(); if (/^([a-z]|enter|del)$/.test(k)) key(k); } });
+let sx = null; addEventListener('pointerdown', (e) => { sx = e.target.closest('.book') ? e.clientX : null; }); addEventListener('pointerup', (e) => { if (sx == null) return; const d = e.clientX - sx, r = $('#book') && $('#book').getBoundingClientRect(); sx = null; if (!r) return; if (Math.abs(d) > 34) turn(d < 0 ? 1 : -1); else if (Math.abs(d) < 8) turn(e.clientX > r.left + r.width / 2 ? 1 : -1); });
+$('#box').addEventListener('click', (e) => { if (e.target.id === 'box') e.target.close(); });
+document.addEventListener('error', (e) => { const i = e.target; if (i.tagName !== 'IMG' || i.dataset.again) return; const m = /thumbnail\?id=([\w-]+)/.exec(i.src); if (m) { i.dataset.again = 1; i.src = `https://lh3.googleusercontent.com/d/${m[1]}=w1600`; } }, true); // second address for photos
 
-    const renderAgenda = () => {
-      const label = month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-      if (selected) {
-        const list = byDay[selected] || [];
-        agendaEl.innerHTML = `<p class="eyebrow">Selected day</p><h3>${long(selected)}</h3>
-          ${list.length ? `<ul>${list.map(agItem).join('')}</ul>` : `<p class="ag-empty">No club event on this day.</p>${jumpBtn()}`}`;
-      } else {
-        const prefix = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}-`;
-        const list = events.filter((e) => e.date && e.date.startsWith(prefix)).sort((a, b) => a.date.localeCompare(b.date));
-        agendaEl.innerHTML = `<p class="eyebrow">This month</p><h3>${label}</h3><p class="ag-sub">${list.length ? `${list.length} event${list.length > 1 ? 's' : ''}` : 'No dated events yet'}</p>
-          ${list.length ? `<ul>${list.map(agItem).join('')}</ul>` : `<p class="ag-empty">Nothing on the calendar this month. Planned events without a date are listed below.</p>${jumpBtn()}`}`;
-      }
-      const j = agendaEl.querySelector('[data-jump]');
-      if (j) j.addEventListener('click', () => goTo(j.dataset.jump, true));
-    };
+const theme = () => { const l = document.documentElement.dataset.theme === 'light'; $('[data-do="theme"]').innerHTML = l ? ic.moon : ic.sun; $('meta[name="theme-color"]').content = l ? '#f8f0e2' : '#16070b'; };
+history.scrollRestoration = 'manual'; document.addEventListener('click', (e) => { if (e.target.closest('a[href^="#"], [data-do="go"]')) draw.link = true; }, true); addEventListener('hashchange', () => draw());
+let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { tabs(); if (mag) openBook(); if (beads) { beads.size(); if (calm) beads.frame(); } }, 160); });
+setInterval(() => { if (!document.hidden) { clocks(); } }, 1000); setInterval(() => { if (timer && timer.on) tick(); }, 200);
+let last = Date.now(); const again = () => { if (document.hidden) return; if (Date.now() - last > (items('event').some(isLive) ? 14e3 : 6e4)) { last = Date.now(); load(); } }; setInterval(again, 5e3); document.addEventListener('visibilitychange', again);
 
-    const render = (focusAfter) => {
-      const y = month.getFullYear(), m = month.getMonth();
-      const total = new Date(y, m + 1, 0).getDate();
-      const offset = (new Date(y, m, 1).getDay() + 6) % 7; // weeks start on Monday
-      const label = month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-      if (!focusKey.startsWith(`${y}-${String(m + 1).padStart(2, '0')}-`)) focusKey = keyOf(new Date(y, m, 1));
-      let cells = WD.map((w, i) => `<div class="cal-wd" role="columnheader" aria-label="${WD_LONG[i]}">${w}</div>`).join('');
-      const rows = Math.ceil((offset + total) / 7);
-      let html = '';
-      for (let r = 0; r < rows; r++) {
-        html += '<div role="row" style="display:contents">';
-        for (let c = 0; c < 7; c++) {
-          const n = r * 7 + c - offset + 1;
-          if (n < 1 || n > total) { html += '<div class="cal-cell" role="gridcell"></div>'; continue; }
-          const d = new Date(y, m, n), k = keyOf(d), evs = byDay[k] || [];
-          const cls = ['cal-day', evs.length ? 'has-ev' : '', d < today ? 'past-day' : ''].filter(Boolean).join(' ');
-          const aria = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + (evs.length ? `, ${evs.length} event${evs.length > 1 ? 's' : ''}: ${evs.map((e) => e.title).join(', ')}` : '');
-          html += `<div class="cal-cell" role="gridcell"><button type="button" class="${cls}" data-k="${k}" tabindex="${k === focusKey ? 0 : -1}" aria-label="${esc(aria)}" aria-selected="${selected === k}"${k === todayKey ? ' aria-current="date"' : ''}>${n}</button></div>`;
-        }
-        html += '</div>';
-      }
-      calEl.innerHTML = `
-        <div class="cal-top"><span class="cal-month" aria-hidden="true">${month.toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3)}</span>
-          <div class="cal-nav"><button type="button" data-nav="-1" aria-label="Previous month">${svg(I.left, 2)}</button><button type="button" class="cal-today" data-nav="0">Today</button><button type="button" data-nav="1" aria-label="Next month">${svg(I.right, 2)}</button></div></div>
-        <div class="cal-sub"><h3 class="cal-label" id="calLabel" aria-live="polite">${label}</h3></div>
-        <div class="cal-grid${dir ? ' anim' : ''}" style="--dir:${dir * 14}px" role="grid" aria-labelledby="calLabel"><div role="row" style="display:contents">${cells}</div>${html}</div>
-        <div class="cal-legend"><span><i class="l-ev"></i>Club event</span><span><i class="l-today"></i>Today</span></div>`;
-      calEl.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => {
-        const v = +b.dataset.nav;
-        if (v === 0) { selected = null; goTo(todayKey, false); return; }
-        dir = v; month = new Date(y, m + v, 1); selected = null; render(); renderAgenda();
-      }));
-      calEl.querySelectorAll('.cal-day').forEach((b) => {
-        b.addEventListener('click', () => { selected = selected === b.dataset.k ? null : b.dataset.k; focusKey = b.dataset.k; dir = 0; render(b.dataset.k); renderAgenda(); });
-        b.addEventListener('keydown', keys);
-      });
-      if (focusAfter) { const f = calEl.querySelector(`[data-k="${focusAfter}"]`); if (f) f.focus(); }
-    };
-
-    const goTo = (k, select) => {
-      const d = parse(k), nm = new Date(d.getFullYear(), d.getMonth(), 1);
-      dir = nm > month ? 1 : nm < month ? -1 : 0;
-      month = nm; focusKey = k; if (select) selected = k;
-      render(select ? k : null); renderAgenda();
-    };
-
-    function keys(e) {
-      const d = parse(e.currentTarget.dataset.k), y = d.getFullYear(), m = d.getMonth(), day = d.getDate();
-      const wd = (d.getDay() + 6) % 7;
-      const map = { ArrowRight: [y, m, day + 1], ArrowLeft: [y, m, day - 1], ArrowDown: [y, m, day + 7], ArrowUp: [y, m, day - 7],
-        Home: [y, m, day - wd], End: [y, m, day + 6 - wd], PageUp: [y, m - 1, Math.min(day, new Date(y, m, 0).getDate())], PageDown: [y, m + 1, Math.min(day, new Date(y, m + 2, 0).getDate())] };
-      if (!map[e.key]) return;
-      e.preventDefault();
-      const t = new Date(...map[e.key]), tk = keyOf(t), nm = new Date(t.getFullYear(), t.getMonth(), 1);
-      dir = nm > month ? 1 : nm < month ? -1 : 0; month = nm; focusKey = tk;
-      render(tk); if (dir) renderAgenda();
-    }
-
-    render(); renderAgenda();
-  }
-
-  // ---------- activities ----------
-  const ICONS = {
-    mic: '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>',
-    mask: '<path d="M4 5c3 1.5 6 1.5 9 0v6a4.5 4.5 0 0 1-9 0z"/><path d="M13 9c2.3 1 4.7 1 7 0v5a4.5 4.5 0 0 1-7.4 3.4"/><path d="M6.5 9h1M9.5 9h1M7 12.5c.8.7 1.7.7 2.5 0"/>',
-    trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 17h6v4H9z"/>',
-    paper: '<path d="M4 5h13v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v10a2 2 0 0 1-2 2M7 9h7M7 13h7M7 17h4"/>',
-  };
-  const acts = $('#actList');
-  if (acts) acts.innerHTML = (S.activities || []).map((a, i) => `<div class="act reveal"><span class="num" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>${svg(ICONS[a.icon] || '', 1.6)}<h3>${esc(a.title)}</h3><p>${esc(a.text)}</p></div>`).join('');
-
-  // ---------- news ----------
-  const newsEl = $('#newsList');
-  if (newsEl) {
-    const news = [...(S.news || [])].sort((a, b) => b.date.localeCompare(a.date));
-    newsEl.innerHTML = news.length ? limit(newsEl, news).map((n) => `<article class="post reveal"><time class="pill" datetime="${esc(n.date)}">${long(n.date)}</time>
-      <h3>${esc(n.title)}</h3><p>${esc(n.text)}</p>${n.image ? `<button class="pic" type="button" data-lb="${esc(n.image)}" data-cap="${esc(n.title)}" aria-label="Open the photo for ${esc(n.title)}"><img src="${esc(n.image)}" alt="${esc(n.title)}" loading="lazy"></button>` : ''}</article>`).join('')
-      : empty('No news yet', 'Club news will appear here.');
-  }
-
-  // ---------- newspaper ----------
-  const papersEl = $('#paperList');
-  if (papersEl) {
-    const papers = [...(S.newspaper || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    papersEl.innerHTML = papers.length ? papers.map((p) => `<a class="paper reveal" href="${esc(p.pdf)}" target="_blank" rel="noopener">
-      <div class="cover">${p.cover ? `<img src="${esc(p.cover)}" alt="Cover of ${esc(p.title)}, ${esc(p.issue)}" loading="lazy">` : ''}</div>
-      <h3>${esc(p.title)}</h3><small>${esc(p.issue)}${p.date ? ' · ' + long(p.date) : ''}</small>
-      ${p.highlights && p.highlights.length ? `<ul>${p.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}</a>`).join('')
-      : empty('Issue 1 is being written', 'Club members are writing the first issue. It will be here as a PDF when it is published.');
-  }
-
-  // ---------- gallery ----------
-  const galEl = $('#galleryList');
-  if (galEl) {
-    const albums = [...(S.gallery || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    galEl.innerHTML = albums.length ? albums.map((al) => `<div class="album reveal"><div class="album-h"><h2>${esc(al.album)}</h2><small>${al.date ? long(al.date) : ''}</small></div>
-      <div class="grid">${al.photos.map((p) => `<button type="button" data-lb="${esc(p.src)}" data-cap="${esc(p.caption || al.album)}" aria-label="Open photo: ${esc(p.caption || al.album)}"><img src="${esc(p.src)}" alt="${esc(p.caption || al.album)}" loading="lazy"></button>`).join('')}</div></div>`).join('')
-      : empty('No albums yet', 'Photographs from our first event will be here soon after it takes place.');
-  }
-
-  // ---------- leaders ----------
-  const leadEl = $('#leaderList');
-  if (leadEl) {
-    const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-    leadEl.innerHTML = (S.leaders || []).map((l) => `<div class="leader reveal"><div class="ph">${l.photo ? `<img src="${esc(l.photo)}" alt="${esc(l.name)}">` : `<span aria-hidden="true">${esc(initials(l.name))}</span>`}</div>
-      <b>${esc(l.name)}</b><span class="pill">${esc(l.position)}</span>${l.bio ? `<p>${esc(l.bio)}</p>` : ''}</div>`).join('');
-  }
-
-  // ---------- motion: GSAP (motion.js), or the simple scroll reveal below ----------
-  try { window.motionOn = !!(window.startMotion && window.startMotion()); } catch (e) { window.motionOn = false; }
-  if (!window.motionOn) root.classList.remove('motion');
-  const reveals = window.motionOn ? [] : [...document.querySelectorAll('.reveal')];
-  reveals.forEach((el) => {
-    const sibs = el.parentElement ? [...el.parentElement.children].filter((c) => c.classList.contains('reveal')) : [];
-    const i = sibs.indexOf(el); if (i > 0) el.style.transitionDelay = `${Math.min(i, 5) * 70}ms`;
-  });
-  if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver((list) => list.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } }), { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
-    reveals.forEach((el) => io.observe(el));
-  } else reveals.forEach((el) => el.classList.add('in'));
-
-  // ---------- photo viewer ----------
-  const lb = $('#lightbox');
-  const items = [...document.querySelectorAll('[data-lb]')];
-  if (lb && items.length) {
-    const img = lb.querySelector('img'), cap = lb.querySelector('figcaption');
-    let cur = 0, opener = null;
-    const show = (i) => { cur = (i + items.length) % items.length; img.src = items[cur].dataset.lb; img.alt = items[cur].dataset.cap || ''; cap.textContent = items[cur].dataset.cap || ''; };
-    const open = (i) => { opener = items[i]; show(i); lb.hidden = false; document.body.style.overflow = 'hidden'; lb.querySelector('.lb-close').focus(); };
-    const close = () => { lb.hidden = true; document.body.style.overflow = ''; if (opener) opener.focus(); };
-    const single = items.length < 2;
-    lb.querySelector('.lb-prev').hidden = single; lb.querySelector('.lb-next').hidden = single;
-    items.forEach((el, i) => el.addEventListener('click', () => open(i)));
-    lb.querySelector('.lb-close').addEventListener('click', close);
-    lb.querySelector('.lb-prev').addEventListener('click', () => show(cur - 1));
-    lb.querySelector('.lb-next').addEventListener('click', () => show(cur + 1));
-    lb.addEventListener('click', (e) => { if (e.target === lb) close(); });
-    document.addEventListener('keydown', (e) => {
-      if (lb.hidden) return;
-      if (e.key === 'Escape') close();
-      if (e.key === 'ArrowLeft' && !single) show(cur - 1);
-      if (e.key === 'ArrowRight' && !single) show(cur + 1);
-    });
-  }
+// ---------- the opening, once ----------
+function opening() {
+  const o = $('#intro'), root = document.documentElement; if (!root.classList.contains('opening')) return; const R = () => (Math.random() - .5) * 2; let n = 0;
+  o.innerHTML = Array.from({ length: 16 }, () => { const s = 20 + Math.random() * 80; return `<i style="width:${s}px;height:${s}px;left:${Math.random() * 100}%;top:${Math.random() * 100}%;--x:${R() * 120}px;--y:${R() * 160}px"></i>`; }).join('') + ['ENGLISH', 'CLUB'].map((w) => `<p>${[...w].map((c) => `<span style="--i:${n++};--x:${R() * 60}vw;--y:${R() * 50}vh;--r:${R() * 160}deg">${c}</span>`).join('')}</p>`).join('');
+  let end = false; const bye = () => { if (end) return; end = true; try { localStorage.setItem('ec-intro', '1'); } catch (e) { /* off */ } o.classList.add('bye'); setTimeout(() => { root.classList.remove('opening'); o.innerHTML = ''; }, 600); }; setTimeout(bye, 2100); o.addEventListener('click', bye); addEventListener('keydown', bye, { once: true });
+}
+theme(); opening(); draw(); load(); if (document.fonts) document.fonts.ready.then(tabs);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
