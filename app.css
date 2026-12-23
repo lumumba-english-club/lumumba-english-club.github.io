@@ -169,3 +169,6 @@ a, button, label { touch-action: manipulation; } button, .tabs a, .btn, .card.ti
 /* put it on the home screen */
 [data-install]:empty { display: none; } .phonecard { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; margin-bottom: 14px; } .phonecard img { border-radius: 14px; } .phonecard b { display: block; } .phonecard small { color: var(--muted); font-size: 14px; } .phonecard .row { grid-column: 1 / -1; }
 .steps { list-style: none; counter-reset: s; margin: 0; padding: 0; display: grid; gap: 14px; } .steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: center; } .steps li::before { content: counter(s); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--btn); color: #fff; font-weight: 800; } .key { width: 26px; height: 26px; vertical-align: -7px; margin: 0 3px; color: var(--gold-2); }
+
+/* the door to E-Media */
+a.card.em-door { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; margin-bottom: 14px; padding: 16px; } .em-door img { border-radius: 14px; } .em-door b { display: block; font-size: 18px; } .em-door small { display: block; color: var(--muted); font-size: 14px; line-height: 1.35; }
