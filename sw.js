@@ -1,5 +1,5 @@
 /* Lets the website open with weak or no internet. The newest version always wins when there is internet. */
-const KEEP = 'ec-13', CORE = ['./', 'app.css', 'app.js', 'tap.js', 'words.js', 'seed.js', 'config.js', 'assets/logo.png', 'assets/e-media.png'];
+const KEEP = 'ec-14', CORE = ['./', 'app.css', 'app.js', 'tap.js', 'words.js', 'seed.js', 'config.js', 'assets/logo.png', 'assets/e-media.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(KEEP).then((c) => c.addAll(CORE))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('ec-') && k !== KEEP).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
